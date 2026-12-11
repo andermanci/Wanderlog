@@ -54,7 +54,7 @@ function MiniPlayerBar() {
       className={[
         'no-print fixed z-30 overflow-hidden rounded-2xl border border-border bar-glass shadow-float animate-rise',
         // Móvil: sobre la barra inferior, dejando sitio al botón «+» de la derecha.
-        'left-4 right-[5.25rem] bottom-[calc(env(safe-area-inset-bottom)+5rem)]',
+        'left-4 right-[5.25rem] bottom-[calc(env(safe-area-inset-bottom)+4.25rem)]',
         // Escritorio: abajo a la derecha.
         'md:left-auto md:right-6 md:bottom-6 md:w-96',
       ].join(' ')}

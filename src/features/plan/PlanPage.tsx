@@ -150,10 +150,11 @@ export function PlanPage() {
       <section className={cn('flex min-h-0 flex-col md:w-[36rem] md:shrink-0 md:border-r md:border-border lg:w-[40rem]', view === 'mapa' ? 'shrink-0' : 'flex-1')}>
         {/* Cabecera de la columna: UNA fila (vista, editar, más opciones) y, en «Días»,
             la tira de días. Antes eran cuatro filas que se comían media pantalla del móvil. */}
-        <header className="shrink-0 border-b border-border bg-background px-4 pt-3 md:px-6 md:pt-4">
-          <div className="flex items-center gap-2 pb-3">
+        {/* En móvil todo va un punto más bajo: el sitio es para el plan. */}
+        <header className="shrink-0 border-b border-border bg-background px-4 pt-2 md:px-6 md:pt-4">
+          <div className="flex items-center gap-2 pb-2 md:pb-3">
             <Segmented<View>
-              label="Vista del plan" size="sm" value={view} onChange={setView}
+              label="Vista del plan" size={mobile ? 'xs' : 'sm'} value={view} onChange={setView}
               className="min-w-0 flex-1 md:flex-none"
               block={mobile}
               options={[
@@ -168,7 +169,7 @@ export function PlanPage() {
                   <Chip
                     icon={Pencil} selected={editMode}
                     onClick={() => plan.setMode(editMode ? 'view' : 'edit')}
-                    className="md:ml-auto"
+                    className="max-md:h-8 max-md:px-2.5 md:ml-auto"
                   >
                     <span className="sr-only md:not-sr-only">{editMode ? 'Editando' : 'Editar'}</span>
                     <span className="sr-only">{editMode ? ': pulsa para solo ver' : ''}</span>
@@ -177,6 +178,7 @@ export function PlanPage() {
                 <Menu
                   label="Más opciones del plan"
                   triggerVariant="outline"
+                  triggerSize={mobile ? 'xs' : 'sm'}
                   items={[
                     { label: 'Versiones', hint: 'Guardar y comparar formas del plan', icon: Layers, onSelect: () => setVersionsOpen(true) },
                     canEdit && plan.transitDrivingTotal > 0 && {
@@ -216,7 +218,7 @@ export function PlanPage() {
               {/* Tira de días: salta a uno y dibuja su recorrido en el mapa. Fija: probó
                   a esconderse al bajar, pero mover el contenido mientras se lee desorienta. */}
               <div>
-              <nav aria-label="Ir a un día" className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-3 md:-mx-6 md:px-6">
+              <nav aria-label="Ir a un día" className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-2 md:-mx-6 md:px-6 md:pb-3">
                 {days!.map(d => {
                   const date = parseISO(d.date)
                   const today = d.date === todayStr
@@ -228,13 +230,13 @@ export function PlanPage() {
                       aria-current={today ? 'date' : undefined}
                       onClick={() => { setMapDay(selected ? 'all' : d.id); scrollToDay(d) }}
                       className={cn(
-                        'inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-sm leading-none transition-colors',
+                        'inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[0.8125rem] leading-none transition-colors md:h-9 md:px-3 md:text-sm',
                         selected ? 'border-primary bg-primary text-primary-foreground shadow-card'
                           : today ? 'border-primary bg-primary-soft text-accent-foreground'
                             : 'border-border bg-card hover:bg-secondary',
                       )}
                     >
-                      <span className="text-xs font-semibold uppercase opacity-70">{format(date, 'EEEEE', { locale: es })}</span>
+                      <span className="text-2xs font-semibold uppercase opacity-70 md:text-xs">{format(date, 'EEEEE', { locale: es })}</span>
                       <span className="font-semibold tabular-nums">{format(date, 'd')}</span>
                     </button>
                   )

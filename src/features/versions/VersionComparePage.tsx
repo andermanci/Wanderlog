@@ -216,7 +216,7 @@ export function VersionComparePage() {
           En el móvil sube por encima de la barra de pestañas (que es fija y
           tapa el hueco inferior de <main>) y deja sitio al «+» flotante. */}
       {canEdit && candidate && !same && (
-        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-20 mt-6 mr-[4.5rem] md:bottom-0 md:mr-0 md:pb-4">
+        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+3.75rem)] z-20 mt-6 mr-[4.5rem] md:bottom-0 md:mr-0 md:pb-4">
           <div className="bar-glass flex flex-col gap-2 rounded-2xl border border-border p-3 shadow-float md:flex-row md:items-center md:justify-between md:gap-4 md:px-5">
             <p className="min-w-0 truncate text-sm md:text-[0.9375rem]">
               <span className="text-muted-foreground">¿Te convence más </span>

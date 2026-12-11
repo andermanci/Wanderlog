@@ -83,6 +83,7 @@ const iconButton = cva(
         photo: 'on-photo hover:brightness-125',
       },
       size: {
+        xs: 'size-8 [&_svg]:size-4',
         sm: 'size-9 [&_svg]:size-4',
         md: 'size-11 [&_svg]:size-5',
         lg: 'size-14 [&_svg]:size-6',

@@ -86,7 +86,7 @@ export function QuickAdd({ tripId, floating }: { tripId: string; floating?: bool
           onClick={() => setOpen(true)}
           className={cn(
             'no-print fixed right-4 z-30 grid size-13 place-items-center rounded-full bg-primary text-primary-foreground shadow-float',
-            'bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] transition-[transform,opacity] duration-200 ease-out active:scale-95',
+            'bottom-[calc(env(safe-area-inset-bottom)+4rem)] transition-[transform,opacity] duration-200 ease-out active:scale-95',
             away && 'pointer-events-none translate-y-6 scale-75 opacity-0',
           )}
         >

@@ -29,15 +29,15 @@ export function TabBar({ tripId }: { tripId?: string }) {
             to={item.to}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-2xs font-medium transition-colors duration-150',
+              'flex h-[3.25rem] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-2xs font-medium transition-colors duration-150',
               active ? 'text-accent-foreground' : 'text-muted-foreground',
             )}
           >
             <span className={cn(
-              'grid h-8 w-14 place-items-center rounded-full transition-colors duration-200',
+              'grid h-6 w-12 place-items-center rounded-full transition-colors duration-200',
               active && 'bg-primary-soft',
             )}>
-              <item.icon className="size-[1.375rem]" strokeWidth={active ? 2.25 : 1.75} aria-hidden="true" />
+              <item.icon className="size-5" strokeWidth={active ? 2.25 : 1.75} aria-hidden="true" />
             </span>
             <span className="truncate">{item.label}</span>
           </NavLink>

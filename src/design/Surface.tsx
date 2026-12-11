@@ -202,14 +202,15 @@ interface SegmentedProps<T extends string> {
   label: string
   /** Ocupa todo el ancho, repartido a partes iguales. */
   block?: boolean
-  size?: 'sm' | 'md'
+  /** `xs`: la cabecera del Plan en móvil, donde cada píxel de alto cuenta. */
+  size?: 'xs' | 'sm' | 'md'
   className?: string
 }
 
 /** Elegir una de 2–4 vistas u opciones (Lista / Mapa, Días / Ideas). */
 export function Segmented<T extends string>({ value, onChange, options, label, block, size = 'md', className }: SegmentedProps<T>) {
   return (
-    <div role="tablist" aria-label={label} className={cn('inline-flex rounded-full bg-secondary p-1', block && 'flex w-full', className)}>
+    <div role="tablist" aria-label={label} className={cn('inline-flex rounded-full bg-secondary', size === 'xs' ? 'p-0.5' : 'p-1', block && 'flex w-full', className)}>
       {options.map(o => {
         const active = o.value === value
         return (
@@ -221,7 +222,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, b
             onClick={() => onChange(o.value)}
             className={cn(
               'inline-flex items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-150',
-              size === 'sm' ? 'h-8 px-3 text-sm' : 'h-9 px-4 text-sm',
+              size === 'xs' ? 'h-7 px-2.5 text-[0.8125rem]' : size === 'sm' ? 'h-8 px-3 text-sm' : 'h-9 px-4 text-sm',
               block && 'flex-1',
               active ? 'bg-card text-foreground shadow-card' : 'text-muted-foreground hover:text-foreground',
             )}
