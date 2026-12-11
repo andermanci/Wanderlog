@@ -218,7 +218,12 @@ Deno.serve(async (req) => {
     // de un viaje ajeno sencillamente no aparece.
     const { data: stop } = await userClient
       .from('audioguide_stops')
-      .select('id, trip_id, audio_url, audioguides!inner(activity_id, day_id)')
+      // La relación va con nombre: entre las dos tablas hay DOS claves foráneas
+      // (la parada pertenece a una audioguía, y la audioguía apunta a la parada
+      // que está sonando, migración 029). Sin nombrarla PostgREST responde
+      // PGRST201 «ambigua», la fila llega vacía y esto contestaba «Parada no
+      // encontrada» a todo el mundo.
+      .select('id, trip_id, audio_url, audioguides!audioguide_stops_audioguide_id_fkey!inner(activity_id, day_id)')
       .eq('id', stopId)
       .maybeSingle()
     if (!stop) return json({ error: 'Parada no encontrada' }, 404)

@@ -113,6 +113,15 @@ Deno.serve(async (req) => {
     const { data: { user }, error: userErr } = await userClient.auth.getUser()
     if (userErr || !user) return json({ error: 'No autenticado' }, 401)
 
+    // Una aplicación conectada por OAuth (el conector de Claude) no borra
+    // viajes. Sus tokens llevan el claim `client_id`; los de la app, no. La
+    // migración 066 lo impide también en la base de datos, pero esta función
+    // borra ficheros ANTES de llegar a la fila, así que se corta aquí.
+    try {
+      const claims = JSON.parse(atob(authHeader.replace(/^Bearer\s+/i, '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+      if (claims.client_id) return json({ error: 'Los viajes solo se pueden borrar desde la app.' }, 403)
+    } catch { /* getUser ya ha validado el token; si no se puede leer, sigue el flujo normal */ }
+
     const { tripId } = await req.json().catch(() => ({}))
     if (typeof tripId !== 'string' || !tripId) return json({ error: 'Falta tripId' }, 400)
 

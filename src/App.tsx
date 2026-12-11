@@ -28,6 +28,7 @@ const page = <T extends Record<string, unknown>, K extends keyof T>(load: () => 
 
 const PrivacidadPage = page(() => import('@/features/auth/PrivacidadPage'), 'PrivacidadPage')
 const InvitePage = page(() => import('@/features/auth/InvitePage'), 'InvitePage')
+const ConsentPage = page(() => import('@/features/auth/ConsentPage'), 'ConsentPage')
 const RevolutCallback = page(() => import('@/features/money/RevolutCallback'), 'RevolutCallback')
 const TripsHome = page(() => import('@/features/trips/TripsHome'), 'TripsHome')
 const TripHome = page(() => import('@/features/home/TripHome'), 'TripHome')
@@ -169,6 +170,9 @@ export default function App() {
           {/* Invitación a un viaje: pública a propósito, para que quien
               todavía no tiene cuenta vea a qué le invitan antes de crearla. */}
           <Route path="/invite/:token" element={<InvitePage />} />
+          {/* Permiso para una aplicación externa (el conector de Claude). Supabase
+              Auth manda aquí; si no hay sesión, la propia página lleva al acceso. */}
+          <Route path="/oauth/consent" element={<ConsentPage />} />
           {/* Pública: a quien todavía no tiene cuenta también se le mide en la
               pantalla de acceso y en las invitaciones. */}
           <Route path="/privacidad" element={<PrivacidadPage />} />
