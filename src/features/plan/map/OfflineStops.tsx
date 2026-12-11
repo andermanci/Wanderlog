@@ -70,11 +70,12 @@ export function OfflineStops({ tripId }: { tripId: string }) {
                 subtitle={[p.date ? formatDate(p.date, 'd MMM') : null, p.location].filter(Boolean).join(' · ')}
                 after={
                   <>
+                    {/* En móvil solo el icono: el rótulo se comía el nombre de la parada. */}
                     <Button
-                      variant="soft" size="sm"
+                      variant="soft" size="sm" className="max-sm:px-2.5"
                       onClick={() => setDirectionsTo({ name: p.label, lat: p.lat, lng: p.lng, address: p.location })}
                     >
-                      <Navigation /> Cómo llegar
+                      <Navigation /> <span className="max-sm:sr-only">Cómo llegar</span>
                     </Button>
                     <Menu
                       label={`Más opciones de ${p.label}`}
