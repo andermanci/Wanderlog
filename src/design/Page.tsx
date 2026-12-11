@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { usePageBack } from './pageBack'
 
 interface PageProps {
   /** Título grande de la pantalla. */
@@ -25,6 +26,17 @@ interface PageProps {
  * Ninguna página pone su propio max-w ni su propio título a mano.
  */
 export function Page({ title, subtitle, eyebrow, back, actions, width = 'default', className, children }: PageProps) {
+  // Dentro de un viaje, el «atrás» lo pinta la barra superior (una sola flecha
+  // arriba). Fuera, donde no hay barra que lo haga, sale aquí encima del título.
+  const setBack = usePageBack(s => s.setBack)
+  const inBar = usePageBack(s => s.bars > 0)
+  const backTo = back?.to
+  const backLabel = back?.label
+  useEffect(() => {
+    setBack(backTo && backLabel ? { to: backTo, label: backLabel } : null)
+    return () => setBack(null)
+  }, [setBack, backTo, backLabel])
+  const ownBack = back && !inBar
   return (
     <div
       className={cn(
@@ -36,9 +48,9 @@ export function Page({ title, subtitle, eyebrow, back, actions, width = 'default
         className,
       )}
     >
-      {(title || back || actions) && (
+      {(title || ownBack || actions) && (
         <header className="mb-6 md:mb-8">
-          {back && (
+          {ownBack && (
             <Link
               to={back.to}
               className="mb-3 inline-flex h-9 items-center gap-1.5 rounded-full pr-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"

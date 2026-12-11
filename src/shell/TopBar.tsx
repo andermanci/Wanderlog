@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { usePageBack } from '@/design/pageBack'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, LogOut, Search, Settings, Share2, Shield } from 'lucide-react'
 import { Avatar, Button, IconButton, Menu } from '@/design'
@@ -104,22 +106,39 @@ function TripBar({ tripId }: { tripId: string }) {
   const { data: trip } = useTrip(tripId)
   const { data: role } = useTripRole(tripId)
   const openShare = useUiStore(s => s.openShare)
+  const back = usePageBack(s => s.back)
+  const claim = usePageBack(s => s.claim)
+  useEffect(() => claim(), [claim])
   const tabs = tripTabs(tripId)
   const extras = tripExtras(tripId)
 
   return (
     <div className="flex h-14 items-center gap-2 px-2 md:h-16 md:gap-3 md:px-5">
-      <IconButton asChild label="Todos los viajes">
-        <Link to="/dashboard"><ArrowLeft /></Link>
-      </IconButton>
+      {/* UNA flecha, que siempre sube un nivel: en una pantalla interior (una
+          audioguía, comparar versiones…) vuelve a donde venías y lo dice; en las
+          pestañas del viaje, sale a la lista de viajes. */}
+      {back ? (
+        <Link
+          to={back.to}
+          className="ml-1 inline-flex h-10 min-w-0 shrink items-center gap-1.5 rounded-full bg-secondary pl-3 pr-4 text-sm font-medium transition-colors hover:bg-sunken"
+        >
+          <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+          <span className="sr-only">Volver a </span>
+          <span className="truncate">{back.label}</span>
+        </Link>
+      ) : (
+        <IconButton asChild label="Todos los viajes">
+          <Link to="/dashboard"><ArrowLeft /></Link>
+        </IconButton>
+      )}
 
-      <Link to={`/trips/${tripId}`} className="flex min-w-0 items-center gap-2.5 rounded-full py-1 pr-3 transition-colors hover:bg-secondary md:max-w-64">
+      <Link to={`/trips/${tripId}`} aria-label={trip?.name ? `Inicio de ${trip.name}` : undefined} className="flex min-w-0 shrink-[2] items-center gap-2.5 rounded-full py-1 pr-3 transition-colors hover:bg-secondary md:max-w-64">
         <img
           src={trip?.cover_image_url || fallbackCover(tripId)}
           alt=""
           className="size-9 shrink-0 rounded-full border border-border object-cover"
         />
-        <span className="truncate font-serif text-lg font-medium leading-tight">{trip?.name ?? ' '}</span>
+        <span className={cn('truncate font-serif text-lg font-medium leading-tight', back && 'max-md:hidden')}>{trip?.name ?? ' '}</span>
       </Link>
 
       {/* Las cinco pestañas: en móvil van en la barra inferior */}
