@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
 
 // Lo que comparten la lista de días y el mapa del Plan, que son hermanos y no
 // se pasan props: qué actividad se está señalando, qué se quiere ver en el mapa
@@ -21,13 +22,35 @@ interface PlanState {
   /** Día cuyo recorrido se dibuja en el mapa: su id, o 'all' para todo el viaje. */
   mapDayId: string
   setMapDay: (dayId: string) => void
+  /**
+   * Escritorio: el usuario ha recogido el mapa para dar todo el ancho al plan.
+   * Es una preferencia: se recuerda en el dispositivo.
+   */
+  mapHidden: boolean
+  setMapHidden: (hidden: boolean) => void
+  /**
+   * El mapa está recogido pero algo lo ha pedido (ver un sitio, el recorrido,
+   * buscar): se enseña mientras tanto, sin cambiar la preferencia. Volver a
+   * recogerlo lo apaga, y al recargar manda otra vez la preferencia.
+   */
+  mapPeek: boolean
+  peekMap: () => void
 }
 
-export const usePlanStore = create<PlanState>()(set => ({
+export const usePlanStore = create<PlanState>()(persist(set => ({
   hoveredActivityId: null,
   setHoveredActivity: id => set({ hoveredActivityId: id }),
   focus: null,
-  focusOnMap: focus => set({ focus: focus ? { ...focus, nonce: Date.now() } : null }),
+  // Pedir «ver en el mapa» con el mapa recogido lo saca: si no, el botón no haría nada.
+  focusOnMap: focus => set(focus ? { focus: { ...focus, nonce: Date.now() }, mapPeek: true } : { focus: null }),
   mapDayId: 'all',
   setMapDay: mapDayId => set({ mapDayId }),
+  mapHidden: false,
+  setMapHidden: mapHidden => set({ mapHidden, mapPeek: false }),
+  mapPeek: false,
+  peekMap: () => set({ mapPeek: true }),
+}), {
+  name: 'wanderlog-plan-map',
+  // Solo la preferencia: lo demás es estado del momento.
+  partialize: s => ({ mapHidden: s.mapHidden }),
 }))

@@ -4,7 +4,7 @@ import { DndContext, PointerSensor, TouchSensor, closestCenter, useSensor, useSe
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import {
-  CalendarRange, ChevronsDownUp, ChevronsUpDown, Layers, Lightbulb, Map as MapIcon, Pencil, Plus, Route, TrainFront,
+  CalendarRange, ChevronRight, ChevronsDownUp, ChevronsUpDown, Layers, Lightbulb, Map as MapIcon, Pencil, Plus, Route, TrainFront,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button, Chip, Confirm, Empty, Menu, Segmented, Skeleton, useIsMobile } from '@/design'
@@ -28,9 +28,15 @@ import { usePlanStore } from './planStore'
 
 type View = 'dias' | 'ideas' | 'mapa'
 
+// Columna centrada del plan cuando el mapa está recogido (solo escritorio).
+const COL = 'md:mx-auto md:w-full md:max-w-3xl'
+// El asa y la pestaña que recogen y despliegan el mapa: a media altura, sobre la junta.
+const HANDLE = 'absolute top-1/2 z-20 hidden h-12 -translate-y-1/2 items-center justify-center border border-border bg-card text-muted-foreground shadow-card transition-all hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:inline-flex'
+
 /**
  * El Plan: «¿qué hacemos y cuándo?». Días, mapa e ideas en una sola pantalla.
- * Escritorio: lista a la izquierda y mapa siempre visible a la derecha.
+ * Escritorio: lista a la izquierda y mapa a la derecha; el mapa se puede recoger
+ * para dar todo el ancho al plan, y vuelve solo cuando algo lo necesita.
  * Móvil: tres vistas (Días · Ideas · Mapa).
  */
 export function PlanPage() {
@@ -47,6 +53,10 @@ export function PlanPage() {
   const deleteActivity = useDeleteActivity()
   const setMapDay = usePlanStore(s => s.setMapDay)
   const mapDayId = usePlanStore(s => s.mapDayId)
+  const mapHidden = usePlanStore(s => s.mapHidden)
+  const mapPeek = usePlanStore(s => s.mapPeek)
+  const setMapHidden = usePlanStore(s => s.setMapHidden)
+  const peekMap = usePlanStore(s => s.peekMap)
 
   const [deleteTarget, setDeleteTarget] = useState<Activity | null>(null)
   const [journalDay, setJournalDay] = useState<ItineraryDay | null>(null)
@@ -141,18 +151,29 @@ export function PlanPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, days])
 
-  const showMap = !mobile || view === 'mapa'
+  // Escritorio: el mapa se puede recoger. Vuelve solo, sin tocar la preferencia,
+  // cuando algo lo necesita: «ver en el mapa» (lo enciende focusOnMap), el
+  // recorrido, o un enlace que trae un sitio, una búsqueda o `?route=1`.
+  const mapWanted = ['focus', 'place', 'route', 'buscar'].some(k => searchParams.has(k))
+  useEffect(() => { if (mapWanted && mapHidden) peekMap() }, [mapWanted, mapHidden, peekMap])
+  const mapCollapsed = !mobile && mapHidden && !mapPeek
+  const showMap = mobile ? view === 'mapa' : !mapCollapsed
   const planEmpty = !!activities && activities.length === 0
 
 
   return (
-    <div className="flex h-full flex-col overflow-hidden md:flex-row">
-      <section className={cn('flex min-h-0 flex-col md:w-[36rem] md:shrink-0 md:border-r md:border-border lg:w-[40rem]', view === 'mapa' ? 'shrink-0' : 'flex-1')}>
+    <div className="relative flex h-full flex-col overflow-hidden md:flex-row">
+      <section className={cn(
+        'flex min-h-0 flex-col',
+        // Sin mapa, el plan ocupa todo el ancho y su contenido va centrado (clase `plan-col`).
+        mapCollapsed ? 'md:flex-1' : 'md:w-[36rem] md:shrink-0 md:border-r md:border-border lg:w-[40rem]',
+        view === 'mapa' ? 'shrink-0' : 'flex-1',
+      )}>
         {/* Cabecera de la columna: UNA fila (vista, editar, más opciones) y, en «Días»,
             la tira de días. Antes eran cuatro filas que se comían media pantalla del móvil. */}
         {/* En móvil todo va un punto más bajo: el sitio es para el plan. */}
         <header className="shrink-0 border-b border-border bg-background px-4 pt-2 md:px-6 md:pt-4">
-          <div className="flex items-center gap-2 pb-2 md:pb-3">
+          <div className={cn('flex items-center gap-2 pb-2 md:pb-3', mapCollapsed && COL)}>
             <Segmented<View>
               label="Vista del plan" size={mobile ? 'xs' : 'sm'} value={view} onChange={setView}
               className="min-w-0 flex-1 md:flex-none"
@@ -196,10 +217,15 @@ export function PlanPage() {
                         setSearchParams(next)
                       },
                     },
+                    !mobile && {
+                      label: mapCollapsed ? 'Mostrar el mapa' : 'Ocultar el mapa',
+                      hint: mapCollapsed ? undefined : 'Todo el ancho para el plan',
+                      icon: MapIcon, onSelect: () => setMapHidden(!mapCollapsed), separated: true,
+                    },
                     {
                       label: plan.allDaysCollapsed ? 'Desplegar todos los días' : 'Plegar todos los días',
                       icon: plan.allDaysCollapsed ? ChevronsUpDown : ChevronsDownUp,
-                      onSelect: plan.toggleAllDays, separated: true,
+                      onSelect: plan.toggleAllDays, separated: mobile,
                     },
                   ]}
                 />
@@ -214,7 +240,7 @@ export function PlanPage() {
           </div>
 
           {view === 'dias' && (days?.length ?? 0) > 0 && (
-            <div>
+            <div className={cn(mapCollapsed && COL)}>
               {/* Tira de días: salta a uno y dibuja su recorrido en el mapa. Fija: probó
                   a esconderse al bajar, pero mover el contenido mientras se lee desorienta. */}
               <div>
@@ -252,6 +278,7 @@ export function PlanPage() {
           <div
             className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-28 md:px-6 md:pb-10', (view === 'ideas' || plan.loading) && 'pt-2')}
           >
+            <div className={cn(mapCollapsed && COL)}>
             {view === 'ideas' ? (
               <IdeasList tripId={tripId} />
             ) : plan.loading ? (
@@ -284,14 +311,34 @@ export function PlanPage() {
                 </div>
               </DndContext>
             )}
+            </div>
           </div>
         )}
       </section>
 
       {showMap && (
-        <section className="relative min-h-0 min-w-0 flex-1" aria-label="Mapa del plan">
+        <section className="relative min-h-0 min-w-0 flex-1 motion-safe:md:animate-overlay-in" aria-label="Mapa del plan">
           <MapBoundary><PlanMap tripId={tripId} /></MapBoundary>
+          {/* Asa en la junta entre el plan y el mapa: lo recoge. */}
+          {!mobile && (
+            <button
+              type="button" onClick={() => setMapHidden(true)} title="Ocultar el mapa"
+              className={cn(HANDLE, '-left-3 w-6 rounded-full')}
+            >
+              <ChevronRight className="size-4" aria-hidden />
+              <span className="sr-only">Ocultar el mapa</span>
+            </button>
+          )}
         </section>
+      )}
+      {/* Con el mapa recogido, una pestaña en el borde derecho lo trae de vuelta. */}
+      {mapCollapsed && (
+        <button
+          type="button" onClick={() => setMapHidden(false)}
+          className={cn(HANDLE, 'right-0 gap-1.5 rounded-l-full border-r-0 pl-3 pr-2.5 text-sm font-medium hover:pr-4')}
+        >
+          <MapIcon className="size-4 text-primary" aria-hidden /> Mapa
+        </button>
       )}
 
       {panelMode && (
