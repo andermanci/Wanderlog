@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import MapGL, { Marker, NavigationControl, type MapLayerMouseEvent } from 'react-map-gl/maplibre'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -12,20 +12,9 @@ import { cn } from '@/lib/utils'
 export type WMap = MapLibreMap
 export interface LatLng { lat: number; lng: number }
 
-const STYLES = {
-  light: 'https://tiles.openfreemap.org/styles/liberty',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
-}
-
-// El tema lo decide la clase .dark de <html> (Ajustes → Apariencia), no el sistema.
-function subscribeTheme(onChange: () => void) {
-  const obs = new MutationObserver(onChange)
-  obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-  return () => obs.disconnect()
-}
-function useIsDark() {
-  return useSyncExternalStore(subscribeTheme, () => document.documentElement.classList.contains('dark'), () => false)
-}
+// El mapa va SIEMPRE en claro, también con la app en oscuro: el estilo oscuro
+// casi no tiene rótulos ni contraste y cuesta orientarse en él.
+const STYLE = 'https://tiles.openfreemap.org/styles/liberty'
 
 interface BaseMapProps {
   /** Dónde arranca. Después, el mapa se mueve con el objeto que entrega onReady. */
@@ -44,12 +33,11 @@ interface BaseMapProps {
 }
 
 export function BaseMap({ center, zoom = 12, onReady, onClick, zoomControl, cooperative, className, children }: BaseMapProps) {
-  const dark = useIsDark()
   return (
     <div className={cn('h-full w-full [&_.maplibregl-ctrl-attrib]:text-2xs!', className)}>
       <MapGL
         initialViewState={{ longitude: center.lng, latitude: center.lat, zoom }}
-        mapStyle={dark ? STYLES.dark : STYLES.light}
+        mapStyle={STYLE}
         onLoad={e => onReady?.(e.target)}
         onClick={onClick ? (e: MapLayerMouseEvent) => onClick({ lat: e.lngLat.lat, lng: e.lngLat.lng }) : undefined}
         // Girar e inclinar el mapa con dos dedos desorienta más que ayuda aquí.
