@@ -228,6 +228,18 @@ function LiveMap({ tripId }: { tripId: string }) {
     if (!selection) fitVisible()
   }, [map, dayDate, selection, fitVisible])
 
+  // Si se añade o se quita una parada con ubicación en lo que se está viendo,
+  // se vuelve a encuadrar: la parada nueva no debe quedar fuera de la vista.
+  const visibleCount = visiblePoints.length
+  const fittedCountRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (!map || !fittedRef.current) return
+    const before = fittedCountRef.current
+    fittedCountRef.current = visibleCount
+    if (before !== null && before !== visibleCount && fittedDayRef.current === dayDate && !selection) fitVisible()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia el número de paradas
+  }, [map, visibleCount])
+
   // Petición de foco (desde la lista de días, las ideas o la URL): centra el
   // mapa en esa actividad o lugar y abre su tarjeta.
   useEffect(() => {

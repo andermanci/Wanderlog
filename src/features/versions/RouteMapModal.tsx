@@ -186,7 +186,8 @@ function RouteMap({ open, show, clipped, focus, onFocus }: RouteMapProps) {
       className="size-full"
     >
       {show !== 'b' && <Line id="ruta-a" points={clipped.a} tone={SIDE_TONE.a} dashed hotel={clipped.hotel} />}
-      {show !== 'a' && <Line id="ruta-b" points={clipped.b} tone={SIDE_TONE.b} hotel={clipped.hotel} />}
+      {/* La clave vuelve a montar la B al cambiar de vista, para que quede siempre encima de la A. */}
+      {show !== 'a' && <Line key={show} id="ruta-b" points={clipped.b} tone={SIDE_TONE.b} hotel={clipped.hotel} />}
 
       {clipped.hotel && (
         <MapMarker lat={clipped.hotel.lat} lng={clipped.hotel.lng} z={30}>
