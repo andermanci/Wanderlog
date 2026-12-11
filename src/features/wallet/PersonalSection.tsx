@@ -1,3 +1,4 @@
+import { wallAsLocal } from '@/lib/wallClock'
 import { AlertTriangle, Eye, IdCard, ImageOff, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Avatar, Badge, Button, DocIcon, Empty, Menu, Notice, Section, type Tone } from '@/design'
 import { DOCUMENT_LABELS, cn, formatDate, isFileDoc } from '@/lib/utils'
@@ -75,7 +76,7 @@ function Carnet({ doc, travelerName, canEdit, now, onViewCard, onOpenFile, onEdi
                 {state === 'expired' ? 'Caducó el' : 'Caduca el'}
               </span>
               <span className={cn('block text-sm font-semibold tabular-nums', state ? 'text-tone' : 'text-foreground')}>
-                {formatDate(doc.datetime_end, 'd MMM yyyy')}
+                {formatDate(wallAsLocal(doc.datetime_end) ?? doc.datetime_end, 'd MMM yyyy')}
                 {state === 'soon' && <span className="font-medium"> · pronto</span>}
               </span>
             </span>
@@ -198,7 +199,7 @@ export function PersonalSection({ travelers, docs, onAdd, onAddTraveler, ...hand
               return (
                 <li key={doc.id}>
                   {DOCUMENT_LABELS[doc.category]}{owner ? ` de ${owner}` : ''}:{' '}
-                  {state === 'expired' ? 'caducó' : 'caduca'} el {formatDate(doc.datetime_end!, "d 'de' MMMM 'de' yyyy")}.
+                  {state === 'expired' ? 'caducó' : 'caduca'} el {formatDate(wallAsLocal(doc.datetime_end) ?? doc.datetime_end!, "d 'de' MMMM 'de' yyyy")}.
                 </li>
               )
             })}

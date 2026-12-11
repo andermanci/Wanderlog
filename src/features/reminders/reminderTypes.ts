@@ -1,3 +1,4 @@
+import { wallAsLocal } from '@/lib/wallClock'
 import { isPast, isThisYear, isToday, isTomorrow, isYesterday, parseISO, format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { Bell, CalendarClock, FileClock, Plane, TicketCheck, type LucideIcon } from 'lucide-react'
@@ -56,7 +57,10 @@ export function suggestReminders(
   }
   for (const doc of documents) {
     if (doc.category !== 'flight' || !doc.datetime_start) continue
-    const checkin = new Date(parseISO(doc.datetime_start).getTime() - 24 * 60 * 60 * 1000)
+    // La salida es hora de reloj: el aviso salta 24 h antes de esa hora en el móvil.
+    const departure = wallAsLocal(doc.datetime_start)
+    if (!departure) continue
+    const checkin = new Date(departure.getTime() - 24 * 60 * 60 * 1000)
     const title = `Check-in: ${doc.title}`
     if (!isPast(checkin) && !existing.has(title.toLowerCase())) {
       out.push({ title, remind_at: checkin.toISOString(), type: 'checkin' })

@@ -56,7 +56,7 @@ export function AudioguidePlayerView({ playback: p, coverUrl, locatingStops }: P
       {/* Carátula y controles. En escritorio se quedan a la vista mientras lees o eliges parada. */}
       <div
         ref={topRef}
-        className="min-w-0 scroll-mt-4 space-y-6 lg:sticky lg:top-28 lg:-m-1 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:p-1 no-scrollbar"
+        className="flex min-w-0 scroll-mt-4 flex-col gap-6 lg:sticky lg:top-28 lg:-m-1 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:p-1 no-scrollbar"
       >
         {/* Qué estás mirando. Dentro de un museo, «la gran tabla horizontal
             dominada por un jardín» resuelve poco delante de una pared con seis
@@ -66,17 +66,20 @@ export function AudioguidePlayerView({ playback: p, coverUrl, locatingStops }: P
             desde nuestro propio almacén, así que la cachea el service worker
             y se ve sin conexión.
             Sin foto de la parada, la carátula es su número. */}
+        {/* m-0 quitaba también la separación con el texto de debajo: el hueco lo
+            pone el gap de la columna. */}
         <figure className="m-0">
-          <div
-            className={cn(
-              'relative grid aspect-[4/3] max-h-[44dvh] w-full place-items-center overflow-hidden rounded-3xl shadow-raised lg:aspect-square lg:max-h-[40dvh]',
-              stopImage ? 'bg-sunken' : 'bg-primary-soft',
-            )}
-          >
-            {stopImage ? (
-              <img src={stopImage} alt={`Imagen de ${stop.title}`} className="size-full object-contain" />
-            ) : (
-              <>
+          {stopImage ? (
+            // La foto manda sobre la caja: se ve entera (sin recortar) y la caja
+            // se ajusta a ella, sin bandas vacías arriba y abajo en las panorámicas.
+            <div className="grid place-items-center">
+              <img
+                src={stopImage} alt={`Imagen de ${stop.title}`}
+                className="block h-auto max-h-[44dvh] w-auto max-w-full rounded-3xl bg-sunken shadow-raised lg:max-h-[40dvh]"
+              />
+            </div>
+          ) : (
+            <div className="relative grid aspect-[4/3] max-h-[44dvh] w-full place-items-center overflow-hidden rounded-3xl bg-primary-soft shadow-raised lg:aspect-square lg:max-h-[40dvh]">
                 {coverUrl && (
                   <>
                     <img src={coverUrl} alt="" className="absolute inset-0 size-full object-cover" />
@@ -92,9 +95,8 @@ export function AudioguidePlayerView({ playback: p, coverUrl, locatingStops }: P
                 >
                   {index + 1}
                 </span>
-              </>
-            )}
-          </div>
+              </div>
+          )}
           {stopImage && stop.image_credit && (
             <figcaption className="mt-1.5 text-right text-2xs text-muted-foreground">{stop.image_credit}</figcaption>
           )}

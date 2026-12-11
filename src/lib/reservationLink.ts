@@ -2,21 +2,12 @@
 // itinerario (tabla activities), enlazadas por documents.activity_id. Aquí viven
 // solo funciones puras de mapeo de campos; las escrituras las hace
 // useSyncReservation (lib/queries/reservationSync.ts). La importación de .ics
-// (lib/queries/icsImport.ts) reutiliza timeOf/dateOf de aquí para no divergir.
+// (lib/queries/icsImport.ts) usa las mismas funciones de hora de reloj
+// (lib/wallClock.ts) para no divergir.
 import type { Activity, Document } from '@/types/database'
 import { activityTypeFor, type BookingCategory } from '@/lib/ics/parseIcs'
+import { wallDate, wallTime, wallToStored } from '@/lib/wallClock'
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
-/** Hora local (HH:MM) del instante ISO, o null en los eventos de día completo. */
-export function timeOf(iso: string, allDay = false): string | null {
-  if (allDay) return null
-  const d = new Date(iso)
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
-/** Fecha (YYYY-MM-DD) del instante ISO. */
-export const dateOf = (iso: string) => new Date(iso).toISOString().slice(0, 10)
 
 // Categorías de reserva que tiene sentido llevar al itinerario (las que tienen
 // fecha/hora). `insurance` y la documentación personal quedan fuera.
@@ -49,10 +40,10 @@ export function docToActivityFields(
   dayIdByDate: Map<string, string>,
 ): MirrorActivityFields | null {
   if (!doc.datetime_start) return null
-  const dayId = dayIdByDate.get(dateOf(doc.datetime_start))
+  const dayId = dayIdByDate.get(wallDate(doc.datetime_start)!)
   if (!dayId) return null
   const type = activityTypeForDoc(doc.category) ?? 'activity'
-  const endDayId = doc.datetime_end ? dayIdByDate.get(dateOf(doc.datetime_end)) ?? null : null
+  const endDayId = doc.datetime_end ? dayIdByDate.get(wallDate(doc.datetime_end)!) ?? null : null
   return {
     day_id: dayId,
     end_day_id: endDayId && endDayId !== dayId ? endDayId : null,
@@ -60,8 +51,8 @@ export function docToActivityFields(
     title: doc.title,
     origin: doc.origin,
     destination: doc.destination,
-    start_time: timeOf(doc.datetime_start),
-    end_time: doc.datetime_end ? timeOf(doc.datetime_end) : null,
+    start_time: wallTime(doc.datetime_start),
+    end_time: doc.datetime_end ? wallTime(doc.datetime_end) : null,
   }
 }
 
@@ -72,8 +63,6 @@ const ACTIVITY_TYPE_TO_DOC_CATEGORY: Record<Activity['type'], Document['category
   flight: 'flight', hotel: 'hotel', transport: 'transfer',
   restaurant: 'other', activity: 'ticket', place: 'ticket', other: 'other',
 }
-
-const combine = (date: string, time: string | null) => `${date}T${time ?? '00:00'}`
 
 export interface ReservationExtras {
   locator?: string | null
@@ -106,9 +95,9 @@ export function activityToDocFields(
     title: activity.title,
     origin: activity.origin,
     destination: activity.destination,
-    datetime_start: startDate ? combine(startDate, activity.start_time) : null,
+    datetime_start: wallToStored(startDate, activity.start_time),
     datetime_end: activity.end_time && (endDate ?? startDate)
-      ? combine((endDate ?? startDate)!, activity.end_time)
+      ? wallToStored(endDate ?? startDate, activity.end_time)
       : null,
     locator: extra.locator || null,
     provider: extra.provider || null,

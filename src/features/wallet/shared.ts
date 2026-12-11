@@ -1,6 +1,7 @@
 // Piezas comunes de la cartera: tonos, rótulos, fechas y la lista mezclada de
 // billetes (reservas + adjuntos de actividades).
-import { addDays, addMonths, format, isValid, parseISO } from 'date-fns'
+import { addDays, addMonths, format, parseISO } from 'date-fns'
+import { wallAsLocal, wallDate } from '@/lib/wallClock'
 import { es } from 'date-fns/locale'
 import type { Tone } from '@/design'
 import { DOCUMENT_LABELS, PERSONAL_DOC_CATEGORIES, formatDate } from '@/lib/utils'
@@ -49,8 +50,8 @@ export type Expiry = 'expired' | 'soon' | null
 
 export function expiryState(end: string | null, now: Date): Expiry {
   if (!end) return null
-  const d = parseISO(end)
-  if (!isValid(d)) return null
+  const d = wallAsLocal(end)
+  if (!d) return null
   if (d < now) return 'expired'
   if (d < addMonths(now, 6)) return 'soon'
   return null
@@ -58,12 +59,13 @@ export function expiryState(end: string | null, now: Date): Expiry {
 
 // ---- Fechas ----
 
+// Las fechas de una reserva son hora de reloj (ver lib/wallClock): se leen tal
+// cual se guardaron, sin pasar por el huso del dispositivo.
 const localFormat = (iso: string | null, fmt: string): string | null => {
-  if (!iso) return null
-  const d = parseISO(iso)
-  return isValid(d) ? format(d, fmt) : null
+  const d = wallAsLocal(iso)
+  return d ? format(d, fmt) : null
 }
-const localDay = (iso: string | null) => localFormat(iso, 'yyyy-MM-dd')
+const localDay = (iso: string | null) => wallDate(iso)
 
 export const todayKey = (now: Date) => format(now, 'yyyy-MM-dd')
 
@@ -72,12 +74,13 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 /** «mar 17 nov · 10:30», con el final si lo hay. */
 export function whenLabel(start: string | null, end: string | null): string | null {
   if (!start) return null
-  const a = formatDate(start, 'EEE d MMM · HH:mm')
-  if (a === '—') return null
+  const s = wallAsLocal(start)
+  if (!s) return null
+  const a = formatDate(s, 'EEE d MMM · HH:mm')
   if (!end) return a
   const sameDay = localDay(start) === localDay(end)
-  const b = formatDate(end, sameDay ? 'HH:mm' : 'EEE d MMM · HH:mm')
-  return b === '—' ? a : `${a} – ${b}`
+  const e = wallAsLocal(end)
+  return e ? `${a} – ${formatDate(e, sameDay ? 'HH:mm' : 'EEE d MMM · HH:mm')}` : a
 }
 
 // ---- Billetes: reservas y adjuntos de actividades en una sola lista ----

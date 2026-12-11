@@ -1,3 +1,4 @@
+import { wallAsLocal } from '@/lib/wallClock'
 import { useEffect, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Armchair, ArrowLeft, ArrowRight, Check, Copy, FileText, X } from 'lucide-react'
@@ -54,7 +55,7 @@ function CodeText({ label, value }: { label: string | null; value: string }) {
 function PassView({ pass, onClose }: { pass: WalletPass; onClose: () => void }) {
   // El billete entero se abre aquí mismo, en lugar del código, sin otra ventana encima.
   const [showFile, setShowFile] = useState(false)
-  const rawDate = pass.start ? formatDate(pass.start, pass.start.length > 10 ? 'EEE d MMM · HH:mm' : 'EEE d MMM') : null
+  const rawDate = pass.start ? formatDate(wallAsLocal(pass.start) ?? pass.start, pass.start.length > 10 ? 'EEE d MMM · HH:mm' : 'EEE d MMM') : null
   const date = rawDate && rawDate !== '—' ? rawDate : null
   const file: FileRef | null = pass.attachment
     ? { url: pass.attachment.value, name: pass.attachment.name, mime: pass.attachment.isPdf ? 'application/pdf' : null }

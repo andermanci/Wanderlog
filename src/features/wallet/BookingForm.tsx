@@ -1,3 +1,4 @@
+import { wallDate, wallTime, wallToStored } from '@/lib/wallClock'
 import { useId, useState } from 'react'
 import { useForm, useWatch, type Resolver } from 'react-hook-form'
 import { ChevronDown } from 'lucide-react'
@@ -37,7 +38,6 @@ type FormValues = z.infer<typeof schema>
 export type BookingCategory = FormValues['category']
 
 // Fecha y hora se guardan juntas («2026-03-04T10:30»), como hasta ahora.
-const join = (date?: string, time?: string) => (date ? `${date}T${time || '00:00'}` : null)
 
 function defaults(doc: Document | undefined, category: BookingCategory): FormValues {
   if (!doc) return { title: '', category, show_in_itinerary: true }
@@ -48,10 +48,10 @@ function defaults(doc: Document | undefined, category: BookingCategory): FormVal
     locator: doc.locator ?? '',
     provider: doc.provider ?? '',
     link: doc.link ?? '',
-    start_date: doc.datetime_start?.slice(0, 10) ?? '',
-    start_time: doc.datetime_start?.slice(11, 16) ?? '',
-    end_date: doc.datetime_end?.slice(0, 10) ?? '',
-    end_time: doc.datetime_end?.slice(11, 16) ?? '',
+    start_date: wallDate(doc.datetime_start) ?? '',
+    start_time: wallTime(doc.datetime_start) ?? '',
+    end_date: wallDate(doc.datetime_end) ?? '',
+    end_time: wallTime(doc.datetime_end) ?? '',
     origin: doc.origin ?? '',
     destination: doc.destination ?? '',
     seat: doc.seat ?? '',
@@ -118,8 +118,8 @@ export function BookingForm({ tripId, doc, category = 'other', onSaved, onCancel
       locator: values.locator || null,
       provider: values.provider || null,
       link: values.link || null,
-      datetime_start: join(values.start_date, values.start_time),
-      datetime_end: join(values.end_date, values.end_time),
+      datetime_start: wallToStored(values.start_date, values.start_time),
+      datetime_end: wallToStored(values.end_date, values.end_time),
       origin: values.origin || null,
       destination: values.destination || null,
       seat: values.seat || null,

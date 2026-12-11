@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { docKeys } from '@/lib/queries/documents'
 import { itineraryKeys } from '@/lib/queries/itinerary'
 import { activityTypeFor, type IcsBooking } from '@/lib/ics/parseIcs'
-import { timeOf, dateOf } from '@/lib/reservationLink'
+import { instantToStored, wallDate, wallTime } from '@/lib/wallClock'
 import type { ItineraryDay } from '@/types/database'
 import { toast } from 'sonner'
 import { emitirUso } from '@/lib/usage'
@@ -30,7 +30,10 @@ export function useImportIcsBookings(tripId: string) {
       let outside = 0
 
       for (const b of bookings) {
-        const startDate = dateOf(b.start)
+        // El .ics trae instantes con huso; la reserva guarda hora de reloj (ver wallClock).
+        const start = instantToStored(b.start)
+        const end = b.end ? instantToStored(b.end) : null
+        const startDate = wallDate(start) ?? ''
         const dayId = dayIdByDate.get(startDate)
         let activityId: string | null = null
 
@@ -39,7 +42,7 @@ export function useImportIcsBookings(tripId: string) {
         // antelación cae dentro; un seguro anual, no) se guarda igualmente como
         // documento: no se pierde nada.
         if (dayId) {
-          const endDayId = b.end ? dayIdByDate.get(dateOf(b.end)) ?? null : null
+          const endDayId = end ? dayIdByDate.get(wallDate(end)!) ?? null : null
           const { data: activity, error } = await supabase
             .from('activities')
             .insert({
@@ -51,8 +54,8 @@ export function useImportIcsBookings(tripId: string) {
               address: b.location,
               origin: b.origin,
               destination: b.destination,
-              start_time: timeOf(b.start, b.allDay),
-              end_time: b.end ? timeOf(b.end, b.allDay) : null,
+              start_time: b.allDay ? null : wallTime(start),
+              end_time: b.allDay ? null : wallTime(end),
               notes: b.notes,
               order_index: 0,
             })
@@ -73,8 +76,8 @@ export function useImportIcsBookings(tripId: string) {
           provider: b.provider,
           origin: b.origin,
           destination: b.destination,
-          datetime_start: b.start,
-          datetime_end: b.end,
+          datetime_start: start,
+          datetime_end: end,
           notes: b.notes,
         })
         if (docError) throw docError
