@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import * as AlertDialog from '@radix-ui/react-alert-dialog'
 import { ArrowLeft, X } from 'lucide-react'
@@ -8,6 +8,63 @@ import { Button, IconButton } from './Button'
 const overlay =
   'fixed inset-0 z-50 bg-[oklch(0.2_0.02_50/0.45)] backdrop-blur-[2px] ' +
   'data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out'
+
+// Hoja inferior del móvil: se puede cerrar arrastrándola hacia abajo desde el
+// asa o la cabecera (no desde el cuerpo, que es lo que se desplaza al leer).
+// Pasado este recorrido, o con un gesto rápido, al soltar se cierra; si no,
+// vuelve a su sitio.
+const CLOSE_AFTER_PX = 110
+const FLICK_PX_PER_MS = 0.6
+
+function useDragToClose(onClose: () => void) {
+  const sheet = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ id: number; y0: number; y: number; t: number; v: number } | null>(null)
+
+  const move = (dy: number, animated: boolean) => {
+    const el = sheet.current
+    if (!el) return
+    el.style.transition = animated ? 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)' : 'none'
+    el.style.transform = dy > 0 ? `translateY(${dy}px)` : ''
+  }
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
+    // Solo en la hoja del móvil, y sin robarle el toque a los botones de la cabecera.
+    if (window.matchMedia('(min-width: 768px)').matches) return
+    if ((e.target as HTMLElement).closest('button, a, input, [role="menuitem"]')) return
+    drag.current = { id: e.pointerId, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0 }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const onPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    const dt = e.timeStamp - d.t
+    if (dt > 0) d.v = (e.clientY - d.y) / dt
+    d.y = e.clientY
+    d.t = e.timeStamp
+    move(e.clientY - d.y0, false)
+  }
+  const end = (e: ReactPointerEvent<HTMLElement>, cancelled: boolean) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    drag.current = null
+    const dy = d.y - d.y0
+    if (!cancelled && (dy > CLOSE_AFTER_PX || (dy > 24 && d.v > FLICK_PX_PER_MS))) {
+      // Se deja donde está: la animación de cierre sigue hacia abajo desde ahí.
+      onClose()
+    } else {
+      move(0, true)
+    }
+  }
+
+  return {
+    sheet,
+    handlers: {
+      onPointerDown, onPointerMove,
+      onPointerUp: (e: ReactPointerEvent<HTMLElement>) => end(e, false),
+      onPointerCancel: (e: ReactPointerEvent<HTMLElement>) => end(e, true),
+    },
+  }
+}
 
 interface PanelProps {
   open: boolean
@@ -36,11 +93,13 @@ interface PanelProps {
 export function Panel({
   open, onOpenChange, title, description, footer, actions, onBack, size = 'md', flush, className, children,
 }: PanelProps) {
+  const { sheet, handlers } = useDragToClose(() => onOpenChange(false))
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className={overlay} />
         <Dialog.Content
+          ref={sheet}
           className={cn(
             'fixed z-50 flex flex-col bg-card text-card-foreground shadow-float outline-none',
             // Móvil: hoja inferior
@@ -56,9 +115,12 @@ export function Panel({
             className,
           )}
         >
-          {/* Asa: indica que la hoja se puede cerrar (solo móvil) */}
-          <div aria-hidden="true" className="md:hidden mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border-strong" />
-          <header className="flex items-start gap-2 px-5 pt-3 pb-3 md:px-7 md:pt-6 shrink-0">
+          {/* Asa: se arrastra hacia abajo para cerrar la hoja (solo móvil). La zona
+              que responde al dedo es más alta que la rayita que se ve. */}
+          <div aria-hidden="true" {...handlers} className="md:hidden shrink-0 cursor-grab touch-none pt-2.5 pb-1.5 active:cursor-grabbing">
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-border-strong" />
+          </div>
+          <header {...handlers} className="flex items-start gap-2 px-5 pt-1.5 pb-3 max-md:touch-none md:px-7 md:pt-6 shrink-0">
             {onBack && (
               <IconButton label="Atrás" size="sm" variant="secondary" onClick={onBack} className="-ml-1 mt-0.5">
                 <ArrowLeft />
