@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { APIProvider, AdvancedMarker, ColorScheme, Map, useMap } from '@vis.gl/react-google-maps'
 import { BedDouble, WifiOff } from 'lucide-react'
 import { Modal, Segmented, type Tone } from '@/design'
+import { BaseMap, MapMarker, RouteLine, fitPoints, goTo, type WMap } from '@/features/maps'
 import { cn } from '@/lib/utils'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import type { GeoPoint } from '@/lib/travelTime'
 import { nearMedian, type SketchPoint } from '@/lib/versions/sketch'
 import { SIDE_TONE, toneHex, type Side } from './versionStyle'
-
-const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY ?? ''
 
 type Show = 'both' | Side
 
@@ -23,10 +21,9 @@ interface Props {
 }
 
 // El croquis del día, en grande y sobre el mapa de verdad: para ver por qué
-// calles pasa cada versión. Se pide a Google solo al abrirlo (por eso lleva su
-// propio APIProvider: el comparador no está dentro del Plan). Las líneas unen
-// paradas en recto, sin Directions: es para comparar recorridos, y así no se
-// gasta una llamada por tramo.
+// calles pasa cada versión. Las líneas unen paradas en recto, sin calcular la
+// ruta por calles: es para comparar recorridos, y así no se gasta una llamada
+// por tramo.
 export function RouteMapModal({ open, onOpenChange, title, subtitle, a, b, hotel }: Props) {
   const online = useOnlineStatus()
   const [show, setShow] = useState<Show>('both')
@@ -61,48 +58,10 @@ export function RouteMapModal({ open, onOpenChange, title, subtitle, a, b, hotel
 
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-border bg-sunken">
           {online ? (
-            <APIProvider apiKey={API_KEY}>
-              <Map
-                defaultCenter={clipped.b[0] ?? clipped.a[0] ?? { lat: 0, lng: 0 }}
-                defaultZoom={13}
-                mapId="wanderlog-map"
-                colorScheme={ColorScheme.FOLLOW_SYSTEM}
-                gestureHandling="greedy"
-                disableDefaultUI
-                zoomControl
-                // Con zoom entero, el día de una ciudad grande cae justo entre dos
-                // niveles en un móvil y se queda en el de más lejos.
-                isFractionalZoomEnabled
-                className="size-full"
-              >
-                <FitAll points={clipped.all} open={open} />
-                <FocusOn point={focus ? (focus.side === 'a' ? clipped.a : clipped.b).find(p => p.n === focus.n) ?? null : null} />
-                {show !== 'b' && <Line points={clipped.a} tone={SIDE_TONE.a} dashed hotel={clipped.hotel} />}
-                {show !== 'a' && <Line points={clipped.b} tone={SIDE_TONE.b} hotel={clipped.hotel} />}
-
-                {clipped.hotel && (
-                  <AdvancedMarker position={clipped.hotel} zIndex={30} title={clipped.hotel.title ?? 'Hotel'}>
-                    <div className="grid size-7 place-items-center rounded-lg border-2 border-card bg-foreground text-background shadow-raised">
-                      <BedDouble className="size-3.5" aria-hidden="true" />
-                    </div>
-                  </AdvancedMarker>
-                )}
-                {show !== 'b' && clipped.a.map(p => (
-                  <AdvancedMarker key={`a${p.n}`} position={p} zIndex={isFocus('a', p.n) ? 40 : 10} title={p.title} onClick={() => setFocus({ side: 'a', n: p.n })}>
-                    <div className="cursor-pointer p-2">
-                      <StopDot side="a" n={p.n} big={isFocus('a', p.n)} onMap />
-                    </div>
-                  </AdvancedMarker>
-                ))}
-                {show !== 'a' && clipped.b.map(p => (
-                  <AdvancedMarker key={`b${p.n}`} position={p} zIndex={isFocus('b', p.n) ? 40 : 20} title={p.title} onClick={() => setFocus({ side: 'b', n: p.n })}>
-                    <div className="cursor-pointer p-2">
-                      <StopDot side="b" n={p.n} eat={p.eat} big={isFocus('b', p.n)} onMap />
-                    </div>
-                  </AdvancedMarker>
-                ))}
-              </Map>
-            </APIProvider>
+            <RouteMap
+              open={open} show={show} clipped={clipped}
+              focus={focus} onFocus={(side, n) => setFocus({ side, n })}
+            />
           ) : (
             <div className="grid h-full place-items-center px-6 text-center text-sm text-muted-foreground">
               <p className="flex flex-col items-center gap-2">
@@ -180,65 +139,101 @@ export function LegendLine({ side, short }: { side: Side; short?: boolean }) {
   )
 }
 
-// Encuadra todas las paradas. El mapa nace dentro de una ventana que aún se está
-// animando y Google cachea el tamaño del contenedor: sin el resize sale encogido.
-function FitAll({ points, open }: { points: GeoPoint[]; open: boolean }) {
-  const map = useMap()
+interface RouteMapProps {
+  open: boolean
+  show: Show
+  clipped: { a: SketchPoint[]; b: SketchPoint[]; hotel: (GeoPoint & { title?: string }) | null; all: GeoPoint[] }
+  focus: { side: Side; n: number } | null
+  onFocus: (side: Side, n: number) => void
+}
+
+// El mapa en sí. Va en su propio componente para que el mapa que entrega
+// onReady nazca y muera con él: al cerrar la ventana no queda apuntando a uno
+// ya destruido.
+function RouteMap({ open, show, clipped, focus, onFocus }: RouteMapProps) {
+  const [map, setMap] = useState<WMap | null>(null)
+  const isFocus = (side: Side, n: number) => focus?.side === side && focus.n === n
+
+  // Encuadra todas las paradas. El mapa nace dentro de una ventana que aún se
+  // está animando y mide su contenedor al nacer: sin el resize sale encogido.
+  const points = clipped.all
   useEffect(() => {
     if (!map || !open || points.length === 0) return
     const fit = () => {
-      google.maps.event.trigger(map, 'resize')
-      const bounds = new google.maps.LatLngBounds()
-      points.forEach(p => bounds.extend(p))
+      map.resize()
       // En móvil, 56 px por lado son casi un tercio del ancho.
-      const side = map.getDiv().clientWidth < 500 ? 24 : 56
-      map.fitBounds(bounds, { top: 90, right: side, bottom: 40, left: side })
-      if (points.length === 1) map.setZoom(16)
+      const side = map.getContainer().clientWidth < 500 ? 24 : 56
+      fitPoints(map, points, { top: 90, right: side, bottom: 40, left: side }, 16)
     }
     // El último, cuando la ventana ya ha terminado de animarse.
     const timers = [80, 400, 900].map(ms => setTimeout(fit, ms))
     return () => timers.forEach(clearTimeout)
   }, [map, open, points])
-  return null
+
+  // Centra en la parada enfocada (tocada en el mapa o en la lista de abajo).
+  const focusPoint = focus ? (focus.side === 'a' ? clipped.a : clipped.b).find(p => p.n === focus.n) ?? null : null
+  useEffect(() => {
+    if (!map || !focusPoint) return
+    goTo(map, focusPoint, 15)
+  }, [map, focusPoint])
+
+  return (
+    <BaseMap
+      center={clipped.b[0] ?? clipped.a[0] ?? { lat: 0, lng: 0 }}
+      zoom={13}
+      onReady={setMap}
+      zoomControl
+      className="size-full"
+    >
+      {show !== 'b' && <Line id="ruta-a" points={clipped.a} tone={SIDE_TONE.a} dashed hotel={clipped.hotel} />}
+      {show !== 'a' && <Line id="ruta-b" points={clipped.b} tone={SIDE_TONE.b} hotel={clipped.hotel} />}
+
+      {clipped.hotel && (
+        <MapMarker lat={clipped.hotel.lat} lng={clipped.hotel.lng} z={30}>
+          <div
+            title={clipped.hotel.title ?? 'Hotel'}
+            className="grid size-7 place-items-center rounded-lg border-2 border-card bg-foreground text-background shadow-raised"
+          >
+            <BedDouble className="size-3.5" aria-hidden="true" />
+          </div>
+        </MapMarker>
+      )}
+      {show !== 'b' && clipped.a.map(p => (
+        <MapMarker key={`a${p.n}`} lat={p.lat} lng={p.lng} z={isFocus('a', p.n) ? 40 : 10} onClick={() => onFocus('a', p.n)}>
+          <div className="cursor-pointer p-2" title={p.title}>
+            <StopDot side="a" n={p.n} big={isFocus('a', p.n)} onMap />
+          </div>
+        </MapMarker>
+      ))}
+      {show !== 'a' && clipped.b.map(p => (
+        <MapMarker key={`b${p.n}`} lat={p.lat} lng={p.lng} z={isFocus('b', p.n) ? 40 : 20} onClick={() => onFocus('b', p.n)}>
+          <div className="cursor-pointer p-2" title={p.title}>
+            <StopDot side="b" n={p.n} eat={p.eat} big={isFocus('b', p.n)} onMap />
+          </div>
+        </MapMarker>
+      ))}
+    </BaseMap>
+  )
 }
 
-function FocusOn({ point }: { point: GeoPoint | null }) {
-  const map = useMap()
-  useEffect(() => {
-    if (!map || !point) return
-    map.panTo(point)
-    if ((map.getZoom() ?? 0) < 15) map.setZoom(15)
-  }, [map, point])
-  return null
-}
-
-function Line({ points, tone, dashed, hotel }: { points: GeoPoint[]; tone: Tone; dashed?: boolean; hotel?: GeoPoint | null }) {
-  const map = useMap()
-  useEffect(() => {
-    if (!map || points.length === 0) return
-    // Google pinta en canvas: necesita el color real del tema, no la variable.
-    const color = toneHex(tone)
-    const lines: google.maps.Polyline[] = []
-    if (dashed) {
-      lines.push(new google.maps.Polyline({
-        map, path: points, strokeOpacity: 0, zIndex: 1,
-        icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.9, strokeColor: color, strokeWeight: 3.5, scale: 3 }, offset: '0', repeat: '14px' }],
-      }))
-    } else {
-      // Borde blanco debajo para que se lea sobre cualquier fondo del mapa.
-      lines.push(new google.maps.Polyline({ map, path: points, strokeColor: 'white', strokeOpacity: 0.9, strokeWeight: 8, zIndex: 2 }))
-      lines.push(new google.maps.Polyline({ map, path: points, strokeColor: color, strokeOpacity: 1, strokeWeight: 4.5, zIndex: 3 }))
-    }
-    // Ida y vuelta al hotel, más discretas.
-    if (hotel) {
-      for (const path of [[hotel, points[0]], [points[points.length - 1], hotel]]) {
-        lines.push(new google.maps.Polyline({
-          map, path, strokeOpacity: 0, zIndex: 0,
-          icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.55, strokeColor: color, strokeWeight: 2, scale: 2 }, offset: '0', repeat: '10px' }],
-        }))
-      }
-    }
-    return () => lines.forEach(l => l.setMap(null))
-  }, [map, points, tone, dashed, hotel])
-  return null
+// El recorrido de una versión: A discontinua, B continua con borde blanco debajo
+// para que se lea sobre cualquier fondo del mapa.
+function Line({ id, points, tone, dashed, hotel }: { id: string; points: GeoPoint[]; tone: Tone; dashed?: boolean; hotel?: GeoPoint | null }) {
+  // El mapa pinta en canvas: necesita el color real del tema, no la variable.
+  const color = useMemo(() => toneHex(tone), [tone])
+  if (points.length === 0) return null
+  return (
+    <>
+      {/* Ida y vuelta al hotel, más discretas (y por debajo: van primero). */}
+      {hotel && (
+        <>
+          <RouteLine id={`${id}-ida`} points={[hotel, points[0]]} color={color} width={2} opacity={0.55} dashed />
+          <RouteLine id={`${id}-vuelta`} points={[points[points.length - 1], hotel]} color={color} width={2} opacity={0.55} dashed />
+        </>
+      )}
+      {dashed
+        ? <RouteLine id={id} points={points} color={color} width={3.5} opacity={0.9} dashed />
+        : <RouteLine id={id} points={points} color={color} width={4.5} opacity={1} casing />}
+    </>
+  )
 }

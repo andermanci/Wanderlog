@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
 import { toneColor } from '@/design'
 
-// Google Maps pinta las líneas en un lienzo y no entiende todos los formatos de
-// color de CSS (los tokens son oklch). Se pasa por un <canvas>, que devuelve el
-// color ya resuelto en hexadecimal.
+// El mapa pinta las líneas en un lienzo y no entiende `oklch(...)`, que es lo
+// que valen los tokens. Se pinta un píxel con ese color y se lee: así sale en
+// hexadecimal sea cual sea el formato de partida. (Leer `fillStyle` no basta:
+// los navegadores actuales devuelven el mismo `oklch` que se les dio.)
 function toHex(color: string): string {
-  const ctx = document.createElement('canvas').getContext('2d')
-  if (!ctx) return color
-  const probe = '#010203'
-  ctx.fillStyle = probe
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  if (!ctx) return '#bf4d22'
   ctx.fillStyle = color
-  // Si el navegador no entendió el color, fillStyle se queda como estaba.
-  return ctx.fillStyle === probe ? color : String(ctx.fillStyle)
+  ctx.fillRect(0, 0, 1, 1)
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+  return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`
 }
 
 /**

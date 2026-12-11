@@ -34,7 +34,7 @@ export const SOURCE_LABEL: Record<ItineraryVersion['source'], string> = {
 }
 
 /**
- * El color de un tono en hexadecimal. Las polilíneas de Google Maps se pintan
+ * El color de un tono en hexadecimal. Las líneas del mapa se pintan
  * en canvas y no entienden `oklch(...)`, que es lo que devuelve `toneColor`:
  * se pinta un píxel y se lee.
  */

@@ -66,7 +66,7 @@ export default defineConfig({
           if (!id.includes('node_modules')) return
           if (id.includes('@fullcalendar') || id.includes('ical.js')) return 'fullcalendar'
           if (id.includes('recharts') || id.includes('d3-')) return 'charts'
-          if (id.includes('@vis.gl/react-google-maps')) return 'maps'
+          if (id.includes('maplibre-gl') || id.includes('react-map-gl')) return 'maps'
           // pdf.js + ZXing solo los usa el Wallet (detección de QR/códigos).
           if (id.includes('pdfjs-dist') || id.includes('@zxing')) return 'wallet-codes'
           if (/react-markdown|remark-|micromark|mdast|hast|turndown/.test(id)) return 'markdown'

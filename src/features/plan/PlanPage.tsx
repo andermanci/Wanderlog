@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { APIProvider } from '@vis.gl/react-google-maps'
 import { DndContext, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -27,27 +26,14 @@ import { DayJournalPanel } from './DayJournalPanel'
 import { usePlanData } from './usePlanData'
 import { usePlanStore } from './planStore'
 
-const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY ?? ''
-
 type View = 'dias' | 'ideas' | 'mapa'
 
 /**
  * El Plan: «¿qué hacemos y cuándo?». Días, mapa e ideas en una sola pantalla.
  * Escritorio: lista a la izquierda y mapa siempre visible a la derecha.
  * Móvil: tres vistas (Días · Ideas · Mapa).
- *
- * Un único <APIProvider> para todo lo que cuelga de aquí (trayectos, mapa,
- * buscador de sitios, panel de actividad).
  */
 export function PlanPage() {
-  return (
-    <APIProvider apiKey={GOOGLE_MAPS_API_KEY} libraries={['places']}>
-      <PlanInner />
-    </APIProvider>
-  )
-}
-
-function PlanInner() {
   const { tripId = '', activityId } = useParams<{ tripId: string; activityId?: string }>()
   const navigate = useNavigate()
   const location = useLocation()

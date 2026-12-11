@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { AdvancedMarker, ColorScheme, ControlPosition, Map as GoogleMap, useMap } from '@vis.gl/react-google-maps'
 import {
   Bookmark, BookmarkCheck, CalendarPlus, Car, Copy, ExternalLink, Eye, Footprints, Layers, LocateFixed,
-  MapPin, MapPinOff, Navigation, Pencil, Route, Search, Star, Trash2, X,
+  MapPin, Navigation, Pencil, Route, Search, Star, Trash2, X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  ActivityIcon, Badge, Button, Chip, Confirm, Empty, IconButton, Input, Menu, PlaceIcon, Segmented, SwitchRow, useIsMobile,
+  ActivityIcon, Badge, Button, Chip, Confirm, IconButton, Input, Menu, PlaceIcon, Segmented, SwitchRow, useIsMobile,
 } from '@/design'
 import { DirectionsPanel } from '@/features/common/Directions'
 import { useDeleteFavoritePlace, useFavoritePlaces } from '@/lib/queries/places'
@@ -31,15 +30,11 @@ import { OfflineStops } from './OfflineStops'
 import { SavePlacePanel } from './SavePlacePanel'
 import { SelectionCard } from './SelectionCard'
 import { FavoritePin, MyLocationDot, ResultPin, StopPin } from './pins'
-import { DayPath } from './DayPath'
 import { DayStrip, type DayStop } from './DayStrip'
-import { useToneHex } from './tone'
+import { BaseMap, MapMarker, RouteLine, fitPoints, goTo, useToneHex, type WMap } from '@/features/maps'
 import { useMapSearch } from './useMapSearch'
 import { useRouteLayer } from './useRouteLayer'
 import type { MapSelection, PlaceResult, TravelMode } from './types'
-
-const MAP_ID = 'plan-map'
-const HAS_MAPS_KEY = !!import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY
 
 // Última petición de «enséñame esto en el mapa» ya atendida. Vive fuera del
 // componente porque en móvil el mapa se desmonta al cambiar de vista: al volver
@@ -49,25 +44,21 @@ let lastHandledFocus = 0
 /**
  * El mapa del Plan: paradas numeradas y su recorrido, lugares guardados,
  * buscador de sitios y «mi ubicación». Rellena su contenedor.
- * Necesita un <APIProvider> ancestro (lo pone la pantalla del Plan).
+ * El mapa es MapLibre con OpenStreetMap (ver features/maps); de Google solo queda
+ * el buscador de sitios, que se carga cuando se usa.
  */
 export function PlanMap({ tripId }: { tripId: string }) {
   const online = useOnlineStatus()
   return (
     <div className="relative h-full w-full">
-      {!online ? <OfflineStops tripId={tripId} />
-        : HAS_MAPS_KEY ? <LiveMap tripId={tripId} />
-          : (
-            <div className="grid h-full place-items-center bg-background p-4">
-              <Empty icon={MapPinOff} title="El mapa no está disponible" description="Falta la clave de Google Maps en la configuración de la app, así que ahora no se puede cargar el mapa." />
-            </div>
-          )}
+      {/* Sin conexión no hay teselas que pintar: se enseña la lista de paradas. */}
+      {!online ? <OfflineStops tripId={tripId} /> : <LiveMap tripId={tripId} />}
     </div>
   )
 }
 
 function LiveMap({ tripId }: { tripId: string }) {
-  const map = useMap(MAP_ID)
+  const [map, setMap] = useState<WMap | null>(null)
   const qc = useQueryClient()
   const navigate = useNavigate()
   const isMobile = useIsMobile()
@@ -129,14 +120,7 @@ function LiveMap({ tripId }: { tripId: string }) {
   const applyResults = useCallback((rs: PlaceResult[]) => {
     setSelection(rs.length === 1 ? { kind: 'result', id: rs[0].place_id } : null)
     if (!map || !rs.length) return
-    if (rs.length === 1) {
-      map.panTo({ lat: rs[0].lat, lng: rs[0].lng })
-      map.setZoom(15)
-    } else {
-      const bounds = new google.maps.LatLngBounds()
-      rs.forEach(r => bounds.extend({ lat: r.lat, lng: r.lng }))
-      map.fitBounds(bounds, 64)
-    }
+    fitPoints(map, rs.map(r => ({ lat: r.lat, lng: r.lng })), { top: 150, bottom: 80, left: 48, right: 48 }, 15)
   }, [map])
   const {
     input: searchInput, setInput: setSearchInput, results, searching,
@@ -151,40 +135,28 @@ function LiveMap({ tripId }: { tripId: string }) {
 
   const selectResult = useCallback((place: PlaceResult) => {
     setSelection({ kind: 'result', id: place.place_id })
-    map?.panTo({ lat: place.lat, lng: place.lng })
-    map?.setZoom(16)
+    if (map) goTo(map, place, 16)
   }, [map])
 
   const selectFavorite = useCallback((favorite: FavoritePlace) => {
     setSelection({ kind: 'favorite', id: favorite.id })
-    map?.panTo({ lat: favorite.lat, lng: favorite.lng })
+    if (map) goTo(map, favorite, 0)
   }, [map])
 
   const selectStop = useCallback((stop: RoutePoint) => {
     if (stop.lat == null || stop.lng == null) return
     setSelection({ kind: 'stop', key: stop.key })
-    if (map) {
-      map.panTo({ lat: stop.lat, lng: stop.lng })
-      if ((map.getZoom() ?? 0) < 14) map.setZoom(15)
-    }
+    if (map) goTo(map, { lat: stop.lat, lng: stop.lng }, 15)
   }, [map])
 
   // ── Encuadre ────────────────────────────────────────────────────────────
-  // Google Maps cachea el tamaño del contenedor al inicializarse; si el layout
-  // aún no estaba asentado (o cambia: se abre un panel, gira el móvil), el mapa
-  // queda «encogido». Empujón de resize al estar listo y cuando cambia de tamaño.
+  // Si el contenedor cambia de tamaño (se abre un panel, gira el móvil), el
+  // mapa se reajusta para no quedar «encogido».
   useEffect(() => {
     if (!map) return
-    const kick = () => {
-      const c = map.getCenter()
-      google.maps.event.trigger(map, 'resize')
-      if (c) map.setCenter(c)
-    }
-    const t1 = setTimeout(kick, 60)
-    const t2 = setTimeout(kick, 400)
-    const ro = new ResizeObserver(() => google.maps.event.trigger(map, 'resize'))
-    ro.observe(map.getDiv())
-    return () => { clearTimeout(t1); clearTimeout(t2); ro.disconnect() }
+    const ro = new ResizeObserver(() => map.resize())
+    ro.observe(map.getContainer())
+    return () => ro.disconnect()
   }, [map])
 
   // Encuadra lo que se ve: las paradas del día elegido o, con «Todo», todas las
@@ -198,20 +170,15 @@ function LiveMap({ tripId }: { tripId: string }) {
         ...placedPoints.map(p => ({ lat: p.lat!, lng: p.lng! })),
         ...(favorites ?? []).map(f => ({ lat: f.lat, lng: f.lng })),
       ]
-    if (pts.length === 1) {
-      map.setCenter(pts[0])
-      map.setZoom(14)
-    } else if (pts.length > 1) {
-      const bounds = new google.maps.LatLngBounds()
-      pts.forEach(p => bounds.extend(p))
+    if (pts.length > 0) {
       // Arriba van el buscador y los chips; abajo, con un día elegido, su agenda.
-      map.fitBounds(bounds, { top: 130, bottom: dayDate !== 'all' ? 200 : 64, left: 48, right: 48 })
+      fitPoints(map, pts, { top: 130, bottom: dayDate !== 'all' ? 200 : 64, left: 48, right: 48 })
     } else if (trip?.destination) {
       // Vía caché: el destino de un viaje se geocodifica una vez, no en cada
       // apertura del mapa.
       qc.fetchQuery(geocodeQueryOptions(trip.destination)).then(coords => {
         if (!coords) return
-        map.panTo(coords)
+        goTo(map, coords, 0)
         map.setZoom(12)
       }).catch(() => { /* sin centrado automático */ })
     }
@@ -287,7 +254,7 @@ function LiveMap({ tripId }: { tripId: string }) {
       setCategoryFilter('all')
       setCollectionFilter('all')
       selectFavorite(fav)
-      if ((map.getZoom() ?? 0) < 14) map.setZoom(15)
+      if (map.getZoom() < 14) map.setZoom(15)
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [focus, map, dataReady, placedPoints, visiblePoints, favorites, setMapDay, selectStop, selectFavorite])
@@ -296,17 +263,15 @@ function LiveMap({ tripId }: { tripId: string }) {
   // El mapa recentra en cada posición nueva salvo que se haya arrastrado a mano.
   const userMovedRef = useRef(false)
   const location = useMyLocation((pos, first) => {
-    if (first) {
-      map?.panTo(pos)
-      map?.setZoom(16)
-    } else if (!userMovedRef.current) {
-      map?.panTo(pos)
-    }
+    if (!map) return
+    if (first) goTo(map, pos, 16)
+    else if (!userMovedRef.current) goTo(map, pos, 0)
   })
   useEffect(() => {
     if (!map) return
-    const l = map.addListener('dragstart', () => { userMovedRef.current = true })
-    return () => l.remove()
+    const onDrag = () => { userMovedRef.current = true }
+    map.on('dragstart', onDrag)
+    return () => { map.off('dragstart', onDrag) }
   }, [map])
   function toggleLocation() {
     userMovedRef.current = false
@@ -322,43 +287,43 @@ function LiveMap({ tripId }: { tripId: string }) {
   const showResultsList = results.length > 0 && !hasCard
   const canDrawRoute = routeStops.length >= 2
   const showDayStrip = dayView && showStops && !hasCard && !showResultsList && dayStops.length > 0
-  const mapCenter = favorites && favorites.length > 0
-    ? { lat: favorites[0].lat, lng: favorites[0].lng }
-    : { lat: 40.4168, lng: -3.7038 }
+  // Dónde arranca el mapa mientras llega el primer encuadre: la primera parada
+  // con ubicación, o el primer lugar guardado.
+  const mapCenter = placedPoints[0]
+    ? { lat: placedPoints[0].lat!, lng: placedPoints[0].lng! }
+    : favorites?.[0] ? { lat: favorites[0].lat, lng: favorites[0].lng } : { lat: 40.4168, lng: -3.7038 }
 
   return (
     <>
-      <GoogleMap
-        id={MAP_ID}
-        mapId="wanderlog-map"
-        defaultCenter={mapCenter}
-        defaultZoom={12}
-        colorScheme={ColorScheme.FOLLOW_SYSTEM}
-        gestureHandling="greedy"
-        disableDefaultUI
+      <BaseMap
+        center={mapCenter}
+        zoom={12}
+        onReady={setMap}
         zoomControl={!isMobile}
-        zoomControlOptions={{ position: ControlPosition.RIGHT_CENTER }}
-        onClick={() => setLayersOpen(false)}
-        className="h-full w-full"
+        // Con la agenda del día abajo, los botones del mapa suben para no quedar debajo.
+        className={showDayStrip ? '[&_.maplibregl-ctrl-bottom-right]:bottom-28!' : undefined}
+        onClick={() => { setLayersOpen(false) }}
       >
         {/* Recorrido del plan (del día elegido o de todo el viaje) */}
         {showRoute && canDrawRoute && (
-          <MapDirections key={`${dayDate}-${travelMode}`} mapId={MAP_ID} stops={routeStops} mode={travelMode} color={routeColor} />
+          <MapDirections key={`${dayDate}-${travelMode}`} map={map} stops={routeStops} mode={travelMode} color={routeColor} />
         )}
 
         {/* Con un día elegido y sin la ruta real, una línea discontinua une sus paradas en orden. */}
         {showStops && dayView && !(showRoute && canDrawRoute) && (
-          <DayPath mapId={MAP_ID} color={routeColor} points={visiblePoints.map(p => ({ lat: p.lat!, lng: p.lng! }))} />
+          <RouteLine id="orden-del-dia" dashed width={3} color={routeColor} points={visiblePoints.map(p => ({ lat: p.lat!, lng: p.lng! }))} />
         )}
 
         {/* Paradas del plan con ubicación: pines numerados, del color de su tipo */}
         {showStops && visiblePoints.map((p, i) => {
           const active = selectedStop?.key === p.key || hoveredActivityId === p.activityId
           return (
-            <AdvancedMarker
+            <MapMarker
               key={p.key}
-              position={{ lat: p.lat!, lng: p.lng! }}
-              zIndex={active ? 15 : 5}
+              lat={p.lat!} lng={p.lng!}
+              // Con etiqueta, el disco (y no el centro del conjunto) cae sobre el sitio.
+              anchor={dayView ? 'left' : 'center'}
+              z={active ? 15 : 5}
               onClick={() => selectStop(p)}
             >
               <StopPin
@@ -371,28 +336,28 @@ function LiveMap({ tripId }: { tripId: string }) {
                 time={dayView ? dayStops[i]?.time : undefined}
                 onHover={over => setHoveredActivity(over ? p.activityId : null)}
               />
-            </AdvancedMarker>
+            </MapMarker>
           )
         })}
 
         {location.pos && (
-          <AdvancedMarker position={location.pos} zIndex={20}>
+          <MapMarker lat={location.pos.lat} lng={location.pos.lng} z={20}>
             <MyLocationDot />
-          </AdvancedMarker>
+          </MapMarker>
         )}
 
         {/* Lugares guardados */}
         {showFavs && filteredFavorites.map(place => {
           const active = selectedFavorite?.id === place.id
           return (
-            <AdvancedMarker
+            <MapMarker
               key={place.id}
-              position={{ lat: place.lat, lng: place.lng }}
-              zIndex={active ? 15 : 2}
+              lat={place.lat} lng={place.lng} anchor="bottom"
+              z={active ? 15 : 2}
               onClick={() => selectFavorite(place)}
             >
               <FavoritePin category={place.category} active={active} title={`${place.name} · ${PLACE_CATEGORY_LABELS[place.category]}`} />
-            </AdvancedMarker>
+            </MapMarker>
           )
         })}
 
@@ -400,17 +365,17 @@ function LiveMap({ tripId }: { tripId: string }) {
         {results.map(place => {
           const active = selectedResult?.place_id === place.place_id
           return (
-            <AdvancedMarker
+            <MapMarker
               key={place.place_id}
-              position={{ lat: place.lat, lng: place.lng }}
-              zIndex={active ? 10 : 1}
+              lat={place.lat} lng={place.lng} anchor="bottom"
+              z={active ? 10 : 1}
               onClick={() => selectResult(place)}
             >
               <ResultPin active={active} title={place.name} />
-            </AdvancedMarker>
+            </MapMarker>
           )
         })}
-      </GoogleMap>
+      </BaseMap>
 
       {/* Controles flotantes de arriba. El contenedor no captura el ratón: solo sus piezas. */}
       <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-col gap-2 [&>*]:pointer-events-auto">

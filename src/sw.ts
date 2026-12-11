@@ -82,6 +82,12 @@ registerRoute(
   ({ url }) => url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com',
   cacheFirst('google-fonts', 30, 365),
 )
+// El mapa (OpenFreeMap): estilo, tipografías, iconos y las teselas ya vistas,
+// para que una zona que ya miraste vuelva a pintarse rápido y con mala cobertura.
+registerRoute(
+  ({ url }) => url.hostname === 'tiles.openfreemap.org',
+  cacheFirst('map-tiles', 1500, 30),
+)
 // Portadas de las guías del destino (Wikipedia/Wikimedia), para verlas offline.
 registerRoute(
   ({ url }) => url.hostname === 'upload.wikimedia.org',

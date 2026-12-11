@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { APIProvider, useApiIsLoaded } from '@vis.gl/react-google-maps'
 import { Check, CircleAlert, Headphones, RefreshCw, SearchX } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -35,8 +34,6 @@ import { AudioguidePlayerView } from './AudioguidePlayerView'
 import { PlaybackHost } from './PlaybackHost'
 import { usePlaybackStore } from './playbackStore'
 
-const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY ?? ''
-
 // Cómo va el audio de una parada mientras se crean: con icono Y texto.
 function StopStatus({ status }: { status: AudioguideStop['status'] }) {
   if (status === 'ready') {
@@ -64,22 +61,12 @@ function StopStatus({ status }: { status: AudioguideStop['status'] }) {
   return <span className="shrink-0 text-xs text-muted-foreground">En espera</span>
 }
 
-// Situar las paradas en el mapa necesita el Geocoder de Google Maps, que a su
-// vez necesita un <APIProvider> ancestro: de ahí este envoltorio.
-export function AudioguidePage() {
-  return (
-    <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
-      <AudioguidePageInner />
-    </APIProvider>
-  )
-}
-
 // Pantalla propia de la audioguía. Sirve para los dos ámbitos: la audioguía de
 // una actividad, a la que se llega desde su detalle, y la de la ciudad de un
 // día, a la que se llega desde el día o desde la guía. Todo lo que cambia entre
 // uno y otro se resuelve una vez en `sujeto`; de ahí para abajo la pantalla es
 // la misma.
-function AudioguidePageInner() {
+export function AudioguidePage() {
   const { tripId, activityId, dayId } = useParams<{ tripId: string; activityId?: string; dayId?: string }>()
   const { user } = useAuthStore()
   const { data: activities, isLoading: loadingActivities } = useActivities(tripId!)
@@ -162,10 +149,11 @@ function AudioguidePageInner() {
   // el mapa) se geocodifican una vez y se guardan; a partir de ahí llegan ya
   // localizadas desde la base de datos.
   const rawStops = useMemo(() => audioguide?.stops ?? [], [audioguide])
-  const mapsReady = useApiIsLoaded()
   const ancla = useMemo(() => sujeto?.geo.punto ?? null, [sujeto])
   const { stops, locating } = useBackfillStopLocations(
-    scope, rawStops, sujeto?.geo.contexto ?? '', ancla, mapsReady,
+    // Situar las paradas ya no espera a ninguna API de mapas: la
+    // geocodificación va por Photon y está lista desde el primer render.
+    scope, rawStops, sujeto?.geo.contexto ?? '', ancla, true,
   )
 
   const allReady = stops.length > 0 && stops.every((s) => s.status === 'ready')

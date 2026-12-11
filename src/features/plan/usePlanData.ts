@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useMapsLibrary } from '@vis.gl/react-google-maps'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { eachDayOfInterval, format, parseISO } from 'date-fns'
 import {
@@ -31,8 +30,6 @@ export interface TransitScope { dayIds: string[]; label: string; onlyKey?: strin
  * llegadas, alojamientos, trayectos, transporte público, conflictos y el
  * arrastre. Es la lógica de la pantalla antigua movida aquí tal cual, para que
  * la interfaz solo pinte.
- *
- * Necesita un <APIProvider> ancestro (usa la librería `routes` de Google Maps).
  */
 export function usePlanData(tripId: string) {
   const { data: trip } = useTrip(tripId)
@@ -142,8 +139,7 @@ export function usePlanData(tripId: string) {
   }
 
   // Tiempos de viaje (a pie / en coche) entre paradas consecutivas de cada día.
-  const routesLib = useMapsLibrary('routes')
-  const travelTimes = useTripTravelTimes({ days, combinedItemsFor: legItemsFor, collapsedDays, routesLib })
+  const travelTimes = useTripTravelTimes({ days, combinedItemsFor: legItemsFor, collapsedDays })
 
   // Transporte público: para cada trayecto en coche, la ruta guardada (si la
   // hay y sigue vigente) y los que faltan por sugerir. Si una ruta compensa,
@@ -167,7 +163,7 @@ export function usePlanData(tripId: string) {
 
   const legs = useMemo(() => {
     const merged = new Map(travelTimes)
-    // Trayectos que Google no ha devuelto (sin conexión, cuota agotada): a pie
+    // Trayectos que el servicio de rutas no ha devuelto (sin conexión): a pie
     // se estiman distancia y tiempo; en coche, solo la distancia. Así nunca
     // falta el conector, y con él la ficha de transporte público del trayecto.
     transitByDay.forEach(dt => {

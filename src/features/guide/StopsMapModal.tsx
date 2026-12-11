@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AdvancedMarker, ColorScheme, Map } from '@vis.gl/react-google-maps'
 import { ArrowLeft, ExternalLink, Headphones, LocateFixed, Navigation, WifiOff } from 'lucide-react'
 import { Button, Empty, Modal, Spinner } from '@/design'
+import { BaseMap, MapMarker, fitPoints, goTo, type LatLng, type WMap } from '@/features/maps'
 import { navAppsFor } from '@/lib/directions'
 import { useMyLocation } from '@/hooks/useMyLocation'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
@@ -22,13 +22,17 @@ interface Props {
   onSelectStop: (index: number) => void
 }
 
+// El mapa se destruye al cerrarse la ventana o al quedarse sin conexión, pero el
+// estado puede seguir apuntando a él un instante: a uno destruido no se le habla.
+const mapaVivo = (map: WMap) => map.getContainer().isConnected
+
 // Mapa de las paradas de la audioguía, en una ventana sobre el reproductor: el
 // audio no se toca (los <audio> viven fuera de la pantalla) y se vuelve
 // cerrando la ventana. Útil cuando la audioguía recorre una zona extensa y no
 // basta con el «gira a la izquierda» de cada parada.
 export function StopsMapModal({ open, onOpenChange, stops, activeIndex, focusIndex, onSelectStop }: Props) {
   const online = useOnlineStatus()
-  const [map, setMap] = useState<google.maps.Map | null>(null)
+  const [map, setMap] = useState<WMap | null>(null)
   // Parada elegida tocando un pin. Mientras sea null manda la parada con la
   // que se abrió el mapa; así no hace falta sincronizar estado con la prop.
   const [pinElegido, setPinElegido] = useState<number | null>(null)
@@ -39,38 +43,38 @@ export function StopsMapModal({ open, onOpenChange, stops, activeIndex, focusInd
   // Paradas que se pueden pintar, conservando su número real en la audioguía.
   const located = useMemo(
     () => stops.map((stop, index) => ({ stop, index, point: stopPoint(stop) }))
-      .filter((s): s is { stop: AudioguideStop; index: number; point: google.maps.LatLngLiteral } => !!s.point),
+      .filter((s): s is { stop: AudioguideStop; index: number; point: LatLng } => !!s.point),
     [stops],
   )
   const unlocated = useMemo(() => stops.filter(s => !stopPoint(s)), [stops])
 
   const myLocation = useMyLocation((pos, first) => {
-    if (first) { map?.panTo(pos); map?.setZoom(16) }
+    if (first && map && mapaVivo(map)) goTo(map, pos, 16)
   })
 
   // Cerrar suelta el watch de geolocalización (la ventana se desmonta, pero
   // este componente no) y olvida el pin elegido.
   const cerrar = () => {
     myLocation.stop()
+    setMap(null)
     setPinElegido(null)
     setEligiendoApp(false)
     onOpenChange(false)
   }
 
-  // Encuadre inicial sobre todas las paradas. Google cachea el tamaño del
-  // contenedor al inicializarse y aquí nace dentro de una ventana que aún se
-  // está animando: sin el empujón de resize el mapa sale encogido.
+  // Encuadre inicial sobre todas las paradas. El mapa mide su contenedor al
+  // nacer y aquí nace dentro de una ventana que aún se está animando: sin el
+  // resize el mapa sale encogido.
   useEffect(() => {
     if (!map || !open || located.length === 0) return
     const encuadrar = () => {
-      google.maps.event.trigger(map, 'resize')
-      const bounds = new google.maps.LatLngBounds()
-      located.forEach(s => bounds.extend(s.point))
+      if (!mapaVivo(map)) return
+      map.resize()
       // Más hueco arriba: ahí flotan el botón de ubicación y el de cerrar, y el
       // pin cuelga del punto, así que sin margen se corta por el borde.
-      map.fitBounds(bounds, { top: 80, right: 56, bottom: 48, left: 56 })
-      // Una sola parada visible dejaría un zoom absurdo de nivel calle-a-calle.
-      if (located.length === 1) map.setZoom(16)
+      // Una sola parada visible dejaría un zoom absurdo de nivel calle-a-calle:
+      // se fija en 16.
+      fitPoints(map, located.map(s => s.point), { top: 80, right: 56, bottom: 48, left: 56 }, 16)
     }
     const t1 = setTimeout(encuadrar, 80)
     const t2 = setTimeout(encuadrar, 400)
@@ -103,24 +107,16 @@ export function StopsMapModal({ open, onOpenChange, stops, activeIndex, focusInd
       <div className="flex h-full flex-col">
         {online ? (
           <div className="relative min-h-0 flex-1">
-            <Map
-              defaultCenter={centro}
-              defaultZoom={14}
-              mapId="wanderlog-map"
-              onIdle={(e) => setMap(e.map)}
-              colorScheme={ColorScheme.FOLLOW_SYSTEM}
-              gestureHandling="greedy"
-              disableDefaultUI
-              className="h-full w-full"
-            >
+            <BaseMap center={centro} zoom={14} onReady={setMap} className="h-full w-full">
               {located.map(({ stop, index, point }) => {
                 const sonando = index === activeIndex
                 const elegida = index === selected
                 return (
-                  <AdvancedMarker
+                  <MapMarker
                     key={stop.id}
-                    position={point}
-                    zIndex={sonando ? 15 : elegida ? 10 : 5}
+                    lat={point.lat}
+                    lng={point.lng}
+                    z={sonando ? 15 : elegida ? 10 : 5}
                     onClick={() => { setPinElegido(index); setEligiendoApp(false) }}
                   >
                     {/* El número mide 28px pero el área pulsable ronda los 44px. */}
@@ -137,20 +133,20 @@ export function StopsMapModal({ open, onOpenChange, stops, activeIndex, focusInd
                         {index + 1}
                       </div>
                     </div>
-                  </AdvancedMarker>
+                  </MapMarker>
                 )
               })}
 
               {/* Mi ubicación */}
               {myLocation.pos && (
-                <AdvancedMarker position={myLocation.pos} zIndex={20}>
+                <MapMarker lat={myLocation.pos.lat} lng={myLocation.pos.lng} z={20}>
                   <div data-tone="info" className="relative" title="Estás aquí">
                     <span className="absolute inset-0 animate-ping rounded-full bg-tone opacity-40" />
                     <span className="relative block size-4 rounded-full border-2 border-card bg-tone shadow-card" />
                   </div>
-                </AdvancedMarker>
+                </MapMarker>
               )}
-            </Map>
+            </BaseMap>
 
             <Button
               size="md"

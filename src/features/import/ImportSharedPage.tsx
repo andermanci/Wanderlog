@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { APIProvider, AdvancedMarker, ColorScheme, Map, useMap, useMapsLibrary } from '@vis.gl/react-google-maps'
 import {
   ArrowLeft, ArrowRight, CalendarPlus, Check, ExternalLink, Link2, MapPin, Plane, RotateCcw, Search,
   Sparkles, Star, TriangleAlert,
@@ -14,11 +13,11 @@ import { useTrips } from '@/lib/queries/trips'
 import { useDestinationGuides } from '@/lib/queries/guide'
 import { useSaveFavoritePlace } from '@/lib/queries/places'
 import { placeTypeToCategory } from '@/lib/maps'
+import { hasPlacesSearch, searchPlaces } from '@/lib/googlePlaces'
+import { BaseMap, MapMarker, goTo, type WMap } from '@/features/maps'
 import { PLACE_CATEGORY_LABELS, cn } from '@/lib/utils'
-import { useA11yStore } from '@/store/a11yStore'
 import type { PlaceCategory } from '@/types/database'
 
-const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY ?? ''
 // Colección donde se agrupan todos los sitios importados desde vídeos/enlaces.
 const COLLECTION = 'Ideas de vídeos'
 
@@ -71,12 +70,10 @@ export function ImportSharedPage() {
   const presetTripId = params.get('trip') ?? ''
 
   return (
-    <APIProvider apiKey={API_KEY} libraries={['places']}>
-      {/* Sin título de página: cada paso ocupa la pantalla con el suyo. */}
-      <Page width="narrow">
-        <Asistente sharedUrl={sharedUrl} presetTripId={presetTripId} />
-      </Page>
-    </APIProvider>
+    // Sin título de página: cada paso ocupa la pantalla con el suyo.
+    <Page width="narrow">
+      <Asistente sharedUrl={sharedUrl} presetTripId={presetTripId} />
+    </Page>
   )
 }
 
@@ -135,7 +132,6 @@ function FotoSitio({ sitio, className, iconClassName }: { sitio: Candidate; clas
 
 function Asistente({ sharedUrl, presetTripId }: { sharedUrl: string; presetTripId: string }) {
   const navigate = useNavigate()
-  const placesLib = useMapsLibrary('places')
   const interpret = useInterpretSharedLink()
   const savePlace = useSaveFavoritePlace()
   const { data: trips, isLoading: cargandoViajes } = useTrips()
@@ -230,30 +226,22 @@ function Asistente({ sharedUrl, presetTripId }: { sharedUrl: string; presetTripI
   // Nada de buscar mientras se escribe.
   async function runSearch(q: string) {
     const text = q.trim()
-    if (!text || !placesLib) return
+    // Sin clave de Google no hay buscador (el botón «Buscar» sale desactivado).
+    if (!text || !hasPlacesSearch) return
     setSearching(true)
     try {
-      // Ojo: 'id' NO va en fields (la API lo rechaza); `p.id` viene siempre.
-      // Mismos campos que el buscador de ubicaciones que ya funciona, + types/rating.
-      const { places } = await placesLib.Place.searchByText({
-        textQuery: text,
-        fields: ['displayName', 'formattedAddress', 'location', 'photos', 'types', 'rating'],
-        maxResultCount: 6,
-      })
-      const hits: Candidate[] = (places ?? []).filter(p => p.location && p.id).map(p => {
-        let photoUrl: string | null = null
-        try { photoUrl = (p.photos?.[0] as unknown as { getURI?: (o: { maxWidthPx: number }) => string })?.getURI?.({ maxWidthPx: 800 }) ?? null } catch { /* sin foto */ }
-        return {
-          name: p.displayName ?? text,
-          address: p.formattedAddress ?? null,
-          lat: p.location!.lat(),
-          lng: p.location!.lng(),
-          place_id: p.id!,
-          category: placeTypeToCategory(p.types ?? []),
-          rating: p.rating ?? null,
-          photoUrl,
-        }
-      })
+      // Mismos campos que el buscador de ubicaciones, + types/rating (`details`).
+      const places = await searchPlaces(text, { max: 6, photos: true, details: true })
+      const hits: Candidate[] = places.filter(p => p.place_id).map(p => ({
+        name: p.name || text,
+        address: p.formatted_address || null,
+        lat: p.lat,
+        lng: p.lng,
+        place_id: p.place_id,
+        category: placeTypeToCategory(p.types),
+        rating: p.rating ?? null,
+        photoUrl: p.photoUrl ?? null,
+      }))
       setResults(hits)
       setChosen(hits[0] ?? null)
       if (hits.length === 0) toast.error('No hemos encontrado el sitio. Prueba a cambiar la búsqueda.')
@@ -267,14 +255,14 @@ function Asistente({ sharedUrl, presetTripId }: { sharedUrl: string; presetTripI
     }
   }
 
-  // Autobúsqueda: en cuanto Places está listo y hay un nombre sugerido.
+  // Autobúsqueda: en cuanto hay un nombre sugerido (el buscador carga Google
+  // por su cuenta: no hay que esperar a nada más).
   useEffect(() => {
-    if (placesLib && guess?.placeName && !autoSearched.current) {
+    if (guess?.placeName && !autoSearched.current) {
       autoSearched.current = true
       runSearch([guess.placeName, guess.city].filter(Boolean).join(' '))
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placesLib, guess])
+  }, [guess])
 
   async function save() {
     if (!chosen || !tripId) return
@@ -493,7 +481,7 @@ function Asistente({ sharedUrl, presetTripId }: { sharedUrl: string; presetTripI
                 enterKeyHint="search"
               />
             </Field>
-            <Button type="submit" variant="secondary" loading={searching} disabled={!query.trim() || !placesLib}>
+            <Button type="submit" variant="secondary" loading={searching} disabled={!query.trim() || !hasPlacesSearch}>
               {!searching && <Search aria-hidden="true" />}
               Buscar
             </Button>
@@ -702,35 +690,25 @@ function Asistente({ sharedUrl, presetTripId }: { sharedUrl: string; presetTripI
 
 /** Mapa pequeño con el sitio elegido, para comprobar de un vistazo que es ese. */
 function MapaDelSitio({ sitio }: { sitio: Candidate }) {
-  const theme = useA11yStore(s => s.theme)
-  const colorScheme =
-    theme === 'dark' ? ColorScheme.DARK : theme === 'light' ? ColorScheme.LIGHT : ColorScheme.FOLLOW_SYSTEM
+  const [map, setMap] = useState<WMap | null>(null)
+  // El mapa se monta una vez y se mueve al cambiar de candidato, en vez de
+  // volver a montarlo (y a descargar su estilo) con cada elección.
+  useEffect(() => {
+    if (map) goTo(map, { lat: sitio.lat, lng: sitio.lng })
+  }, [map, sitio.lat, sitio.lng])
   return (
     <Card pad="none" className="h-52 overflow-hidden md:h-64">
-      <Map
-        defaultCenter={{ lat: sitio.lat, lng: sitio.lng }}
-        defaultZoom={15}
-        mapId="wanderlog-map"
-        colorScheme={colorScheme}
-        gestureHandling="cooperative"
-        disableDefaultUI
-        className="size-full"
-      >
-        <Centrar lat={sitio.lat} lng={sitio.lng} />
-        <AdvancedMarker position={{ lat: sitio.lat, lng: sitio.lng }} title={sitio.name}>
-          <span data-tone={sitio.category} className="grid size-9 place-items-center rounded-full border-2 border-card bg-tone text-background shadow-raised">
+      <BaseMap center={{ lat: sitio.lat, lng: sitio.lng }} zoom={15} onReady={setMap} cooperative className="size-full">
+        <MapMarker lat={sitio.lat} lng={sitio.lng}>
+          <span
+            data-tone={sitio.category}
+            title={sitio.name}
+            className="grid size-9 place-items-center rounded-full border-2 border-card bg-tone text-background shadow-raised"
+          >
             <PlaceIcon category={sitio.category} className="size-4.5" />
           </span>
-        </AdvancedMarker>
-      </Map>
+        </MapMarker>
+      </BaseMap>
     </Card>
   )
-}
-
-// El mapa se monta una vez y se mueve al cambiar de candidato: volver a
-// montarlo contaría como otra carga de mapa en Google.
-function Centrar({ lat, lng }: { lat: number; lng: number }) {
-  const map = useMap()
-  useEffect(() => { map?.panTo({ lat, lng }) }, [map, lat, lng])
-  return null
 }

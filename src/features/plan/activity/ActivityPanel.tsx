@@ -33,7 +33,6 @@ const PICK_TITLES: Record<PickTarget, string> = {
  * llegar», «elegir ubicación») cambian el contenido del mismo panel y vuelven
  * con la flecha «atrás».
  *
- * Tiene que montarse dentro del `<APIProvider>` de Google Maps del Plan.
  */
 export function ActivityPanel({ tripId, mode, activityId, defaultDayId, onClose }: ActivityPanelProps) {
   const navigate = useNavigate()

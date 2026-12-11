@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { useForm, useWatch, type Resolver } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -11,6 +12,7 @@ import {
 } from '@/lib/queries/itinerary'
 import { useCreateDocument, useUpdateDocument } from '@/lib/queries/documents'
 import { useTrip } from '@/lib/queries/trips'
+import { geocodeQueryOptions } from '@/lib/geocode'
 import { activityToDocFields } from '@/lib/reservationLink'
 import { ACTIVITY_LABELS, cn, currencySymbol, formatDate } from '@/lib/utils'
 import { useAuthStore } from '@/store/authStore'
@@ -72,6 +74,13 @@ export function ActivityForm({
   const isEdit = !!activity
   const { user } = useAuthStore()
   const { data: trip } = useTrip(tripId)
+  // Dónde abre el mapa del selector (y hacia dónde se inclina la búsqueda) si
+  // aún no hay punto: el destino del viaje. Solo se pide al abrir el selector,
+  // una vez por destino (queda en caché).
+  const { data: tripCenter } = useQuery({
+    ...geocodeQueryOptions(trip?.destination ?? ''),
+    enabled: !!pick && !!trip?.destination,
+  })
   const createActivity = useCreateActivity()
   const updateActivity = useUpdateActivity()
   const createDoc = useCreateDocument()
@@ -248,6 +257,7 @@ export function ActivityForm({
           key={pick}
           initial={w[PICK_FIELD[pick]] || undefined}
           initialCoords={coords[pick]}
+          center={tripCenter ?? undefined}
           onCancel={() => onPick(null)}
           onPick={(address, c, meta) => {
             setValue(PICK_FIELD[pick], address, { shouldDirty: true })

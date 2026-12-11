@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AdvancedMarker, ColorScheme, Map, Pin, useMapsLibrary } from '@vis.gl/react-google-maps'
+import { useCallback, useEffect, useState } from 'react'
 import { MapPin, MapPinned, Search, X } from 'lucide-react'
-import { Button, IconButton, Input, Notice, Row, RowList, toneColor } from '@/design'
+import { Button, IconButton, Input, Notice, Row, RowList } from '@/design'
+import { BaseMap, MapMarker, goTo, type WMap } from '@/features/maps'
+import { reverseGeocode } from '@/lib/geocode'
+import { hasPlacesSearch, searchPlaces } from '@/lib/googlePlaces'
 import { cn } from '@/lib/utils'
 import { PanelFooter } from './PanelFooter'
-
-const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY ?? ''
 
 export interface LatLng { lat: number; lng: number }
 
@@ -63,111 +63,91 @@ interface LocationPickerStepProps {
 
 /**
  * Paso «elegir ubicación» del panel de actividad: buscar en Google Places o
- * tocar el punto exacto en el mapa. Va DENTRO del `<APIProvider>` que monta la
- * pantalla del Plan; pinta sus botones en el pie del panel.
+ * tocar el punto exacto en el mapa. No necesita ningún proveedor alrededor: la
+ * búsqueda carga Google por su cuenta y el mapa es el de la app (`BaseMap`).
+ * Pinta sus botones en el pie del panel.
  */
 export function LocationPickerStep({ initial, initialCoords, center, onPick, onCancel }: LocationPickerStepProps) {
-  const places = useMapsLibrary('places')
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchHit[]>([])
   const [status, setStatus] = useState<'idle' | 'searching' | 'empty' | 'error'>('idle')
   const [pending, setPending] = useState<Pending | null>(
     initial ? { address: initial, lat: initialCoords?.lat, lng: initialCoords?.lng } : null,
   )
-  const [mapInstance, setMapInstance] = useState<google.maps.Map | null>(null)
-  // Cada mapa que se pinta se factura, y casi siempre basta con buscar y elegir
-  // de la lista. El mapa solo se monta si la persona lo pide.
+  const [mapInstance, setMapInstance] = useState<WMap | null>(null)
+  // Casi siempre basta con buscar y elegir de la lista: el mapa solo se monta
+  // si la persona lo pide (ya no se factura, pero así el paso abre más ligero).
   const [showMap, setShowMap] = useState(false)
-  const pinColor = useMemo(() => (showMap ? toneColor('primary') : ''), [showMap])
 
-  // Google Maps guarda el tamaño del contenedor al arrancar; si el panel aún
-  // se estaba animando, el mapa queda encogido en una esquina. Se le da un
-  // empujón al estar listo (y otro tras la animación).
+  // El mapa mide su contenedor al arrancar; si el panel aún se estaba animando
+  // puede quedar encogido. Se le pide que se vuelva a medir tras la animación.
   useEffect(() => {
     if (!mapInstance) return
-    const kick = () => {
-      const c = mapInstance.getCenter()
-      google.maps.event.trigger(mapInstance, 'resize')
-      if (c) mapInstance.setCenter(c)
-    }
-    const t1 = setTimeout(kick, 60)
-    const t2 = setTimeout(kick, 400)
-    return () => { clearTimeout(t1); clearTimeout(t2) }
+    const t = setTimeout(() => mapInstance.resize(), 250)
+    return () => clearTimeout(t)
   }, [mapInstance])
 
   // Solo se busca al pulsar «Buscar» o Intro (no mientras se escribe): cada
   // consulta cuenta contra la cuota diaria de Google.
   const search = useCallback(async () => {
     const q = query.trim()
-    if (!q || !places?.Place) return
+    if (!q) return
     // Sin mapa montado, la búsqueda se sesga hacia lo ya elegido o el centro dado.
-    const bias = mapInstance?.getCenter()
-      ?? (pending?.lat != null && pending.lng != null ? { lat: pending.lat, lng: pending.lng } : center)
+    const mapCentre = mapInstance?.getCenter()
+    const bias = mapCentre
+      ? { lat: mapCentre.lat, lng: mapCentre.lng }
+      : (pending?.lat != null && pending.lng != null ? { lat: pending.lat, lng: pending.lng } : center)
     setStatus('searching')
     try {
-      const { places: found } = await places.Place.searchByText({
-        textQuery: q,
-        fields: ['displayName', 'formattedAddress', 'location', 'photos'],
-        maxResultCount: 8,
-        ...(bias ? { locationBias: bias } : {}),
-      })
-      const hits = (found ?? []).filter(p => p.location).map(p => {
-        let photoUrl: string | null = null
-        // API nueva: getURI({maxWidthPx}); los tipos instalados aún no lo recogen.
-        try { photoUrl = (p.photos?.[0] as unknown as { getURI?: (o: { maxWidthPx: number }) => string })?.getURI?.({ maxWidthPx: 800 }) ?? null } catch { /* sin foto */ }
-        return {
-          name: p.displayName ?? '',
-          address: p.formattedAddress ?? p.displayName ?? '',
-          lat: p.location!.lat(),
-          lng: p.location!.lng(),
-          photoUrl,
-        }
-      })
+      const found = await searchPlaces(q, { bias, max: 8, photos: true })
+      const hits: SearchHit[] = found.map(p => ({
+        name: p.name,
+        address: p.formatted_address || p.name,
+        lat: p.lat,
+        lng: p.lng,
+        photoUrl: p.photoUrl ?? null,
+      }))
       setResults(hits)
       setStatus(hits.length ? 'idle' : 'empty')
     } catch {
       setResults([])
       setStatus('error')
     }
-  }, [query, places, mapInstance, pending, center])
+  }, [query, mapInstance, pending, center])
 
   function choose(hit: SearchHit) {
     setPending({ address: hit.address, lat: hit.lat, lng: hit.lng, photoUrl: hit.photoUrl })
     setResults([])
-    mapInstance?.panTo({ lat: hit.lat, lng: hit.lng })
-    mapInstance?.setZoom(15)
+    if (mapInstance) goTo(mapInstance, { lat: hit.lat, lng: hit.lng }, 15)
   }
 
-  async function handleMapClick(e: { detail: { latLng: google.maps.LatLngLiteral | null } }) {
-    const ll = e.detail.latLng
-    if (!ll) return
+  async function handleMapClick(ll: LatLng) {
     let address = `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`
     try {
-      const geocoder = new google.maps.Geocoder()
-      const { results: geo } = await geocoder.geocode({ location: ll })
-      if (geo?.[0]?.formatted_address) address = geo[0].formatted_address
-    } catch { /* sin Geocoding: se usan las coordenadas */ }
+      const found = await reverseGeocode(ll)
+      if (found) address = found
+    } catch { /* sin dirección: se usan las coordenadas */ }
     setPending({ address, lat: ll.lat, lng: ll.lng })
   }
 
-  if (!API_KEY) {
-    return (
-      <>
-        <Notice tone="warning" title="El mapa no está disponible">
-          Falta la clave de Google Maps, así que ahora no se pueden buscar sitios.
-        </Notice>
-        <PanelFooter><Button variant="ghost" onClick={onCancel}>Volver</Button></PanelFooter>
-      </>
-    )
-  }
-
   const hasPoint = pending?.lat != null && pending.lng != null
+  // Si el centro (el destino del viaje) llega con el mapa ya abierto y aún no
+  // hay punto elegido, el mapa se va allí.
+  useEffect(() => {
+    if (mapInstance && center && !hasPoint) mapInstance.jumpTo({ center: [center.lng, center.lat] })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al llegar el centro o el mapa
+  }, [mapInstance, center?.lat, center?.lng])
+
   const mapCenter = hasPoint ? { lat: pending.lat!, lng: pending.lng! } : center ?? { lat: 40.4168, lng: -3.7038 }
 
   return (
     <div className="space-y-4">
+      {/* Sin clave de Google no hay buscador por nombre, pero el mapa sí funciona. */}
+      {!hasPlacesSearch && (
+        <Notice tone="neutral">El buscador de sitios no está configurado. Puedes marcar el punto en el mapa.</Notice>
+      )}
       <form
-        className="flex gap-2"
+        className={cn('flex gap-2', !hasPlacesSearch && 'hidden')}
         onSubmit={e => { e.preventDefault(); e.stopPropagation(); void search() }}
       >
         <div className="relative min-w-0 flex-1">
@@ -182,7 +162,7 @@ export function LocationPickerStep({ initial, initialCoords, center, onPick, onC
             className="pl-10"
           />
         </div>
-        <Button type="submit" variant="secondary" loading={status === 'searching'} disabled={!query.trim() || !places}>
+        <Button type="submit" variant="secondary" loading={status === 'searching'} disabled={!query.trim()}>
           Buscar
         </Button>
       </form>
@@ -213,21 +193,20 @@ export function LocationPickerStep({ initial, initialCoords, center, onPick, onC
 
       <div className="h-72 overflow-hidden rounded-xl border border-border">
         {showMap ? (
-          <Map
-            defaultCenter={mapCenter}
-            defaultZoom={hasPoint ? 15 : 11}
-            mapId="wanderlog-map"
-            colorScheme={ColorScheme.FOLLOW_SYSTEM}
-            onIdle={e => setMapInstance(e.map)}
+          <BaseMap
+            center={mapCenter}
+            zoom={hasPoint ? 15 : 11}
+            onReady={setMapInstance}
             onClick={handleMapClick}
+            zoomControl
             className="size-full"
           >
             {hasPoint && (
-              <AdvancedMarker position={{ lat: pending.lat!, lng: pending.lng! }}>
-                <Pin background={pinColor} borderColor={pinColor} glyphColor="white" />
-              </AdvancedMarker>
+              <MapMarker lat={pending.lat!} lng={pending.lng!} anchor="bottom">
+                <PointPin />
+              </MapMarker>
             )}
-          </Map>
+          </BaseMap>
         ) : (
           <button
             type="button"
@@ -256,6 +235,21 @@ export function LocationPickerStep({ initial, initialCoords, center, onPick, onC
           Usar esta ubicación
         </Button>
       </PanelFooter>
+    </div>
+  )
+}
+
+/** Gota del color principal: la punta cae exacta sobre el punto elegido. */
+function PointPin() {
+  return (
+    <div data-tone="primary" className="h-[42px] w-8 text-tone drop-shadow-md">
+      <svg width="32" height="42" viewBox="0 0 32 42" aria-hidden="true">
+        <path
+          d="M16 1 C7.7 1 1 7.7 1 16 C1 26 16 41 16 41 C16 41 31 26 31 16 C31 7.7 24.3 1 16 1 Z"
+          fill="currentColor" strokeWidth={2} className="stroke-card"
+        />
+        <circle cx="16" cy="16" r="5" className="fill-card" />
+      </svg>
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { audioguideKeys } from '@/lib/queries/audioguides'
-import { geocodeQueryOptions } from '@/lib/geocode'
+import { geocodeDetailed, geocodeQueryOptions } from '@/lib/geocode'
 import { haversineKm, type GeoPoint } from '@/lib/travelTime'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import type { AudioguideScope } from '@/lib/audioguide/scope'
@@ -14,17 +14,9 @@ import { cityNames } from '@/lib/cities'
 // ("El nacimiento del barrio") acaba resolviendo en la otra punta del mundo.
 const MAX_DISTANCIA_KM = 25
 
-// Un resultado de estos tipos significa "no he encontrado tu sitio, te dejo la
-// ciudad/el código postal". Situar ahí la parada sería mentir con un pin.
-const TIPOS_DEMASIADO_VAGOS = [
-  'locality', 'sublocality', 'postal_code', 'country', 'plus_code',
-  'administrative_area_level_1', 'administrative_area_level_2',
-  'administrative_area_level_3', 'administrative_area_level_4',
-]
-
 interface ResultadoGeocodificado {
   punto: GeoPoint
-  /** Google avisa de que ha tenido que "adivinar" para casar la consulta. */
+  /** El buscador no ha dado con el sitio exacto: solo con su ciudad o su zona. */
   aproximado: boolean
 }
 
@@ -35,20 +27,9 @@ const stopGeocodeKey = (consulta: string) => ['geocode-stop', consulta.trim().to
 // mapas") no son un sitio buscable y deben quedarse SIN pin, no con uno
 // aproximado en mitad de la ciudad. Devuelve null = no hay sitio (cacheable).
 async function geocodeStop(consulta: string): Promise<ResultadoGeocodificado | null> {
-  const { results } = await new google.maps.Geocoder()
-    .geocode({ address: consulta })
-    .catch((err: unknown) => {
-      if ((err as { code?: string })?.code === 'ZERO_RESULTS') return { results: [] }
-      throw err
-    })
-  const best = results[0]
-  const loc = best?.geometry?.location
-  if (!best || !loc) return null
-  const tipos = best.types ?? []
-  return {
-    punto: { lat: loc.lat(), lng: loc.lng() },
-    aproximado: !!best.partial_match || tipos.every(t => TIPOS_DEMASIADO_VAGOS.includes(t)),
-  }
+  // «vague» = el buscador solo ha encontrado la ciudad o la región, no el sitio.
+  const hit = await geocodeDetailed(consulta)
+  return hit ? { punto: hit.point, aproximado: hit.vague } : null
 }
 
 const stopGeocodeQueryOptions = (consulta: string) => ({
