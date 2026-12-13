@@ -18,6 +18,8 @@ import { navAppsFor } from '@/lib/directions'
 import { displayCover, useSetActivityDone } from '@/lib/queries/itinerary'
 import { useCreateReminder } from '@/lib/queries/reminders'
 import { useTrip } from '@/lib/queries/trips'
+import { useTravelers } from '@/lib/queries/travelers'
+import { WhoTag } from '../Who'
 import { isMove } from '@/lib/travelTime'
 import { ACTIVITY_LABELS, DOCUMENT_LABELS, formatCurrency, formatDate } from '@/lib/utils'
 import { buildDocPass } from '@/lib/wallet/pass'
@@ -60,6 +62,7 @@ export function ActivityDetail({
   const navigate = useNavigate()
   const isMobile = useIsMobile()
   const { data: trip } = useTrip(tripId)
+  const { data: travelers } = useTravelers(tripId)
   const setDone = useSetActivityDone()
   const createReminder = useCreateReminder()
   const openPass = useWalletPassStore(s => s.openPass)
@@ -154,6 +157,7 @@ export function ActivityDetail({
             {activity.end_time && <span className={activity.start_time ? 'text-muted-foreground' : undefined}>{activity.end_time.slice(0, 5)}</span>}
           </p>
         )}
+        {travelers && <WhoTag marked={activity.traveler_ids} travelers={travelers} className="mt-2 text-sm font-medium" />}
         {(endDay || activity.price != null) && (
           <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             {endDay && (

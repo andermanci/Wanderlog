@@ -31,6 +31,8 @@ import { SavePlacePanel } from './SavePlacePanel'
 import { SelectionCard } from './SelectionCard'
 import { FavoritePin, MyLocationDot, ResultPin, StopPin } from './pins'
 import { DayStrip, type DayStop } from './DayStrip'
+import { useTravelers } from '@/lib/queries/travelers'
+import { participantsOf, pathsForDay } from '@/lib/groups'
 import { BaseMap, MapMarker, RouteLine, fitPoints, goTo, useToneHex, type WMap } from '@/features/maps'
 import { useMapSearch } from './useMapSearch'
 import { useRouteLayer } from './useRouteLayer'
@@ -69,6 +71,11 @@ function LiveMap({ tripId }: { tripId: string }) {
   const canEdit = canEditRole(role)
   const deleteFavorite = useDeleteFavoritePlace()
   const routeColor = useToneHex('primary')
+  // Con el grupo separado, un color por recorrido; y uno apagado para el que no es el tuyo.
+  const infoColor = useToneHex('info')
+  const placeColor = useToneHex('place')
+  const mutedColor = useToneHex('neutral')
+  const pathColors = [routeColor, infoColor, placeColor]
 
   const hoveredActivityId = usePlanStore(s => s.hoveredActivityId)
   const setHoveredActivity = usePlanStore(s => s.setHoveredActivity)
@@ -104,6 +111,16 @@ function LiveMap({ tripId }: { tripId: string }) {
     const t = point.kind === 'destination' ? activity?.end_time : activity?.start_time
     return { point, activity, time: t ? t.slice(0, 5) : null }
   }), [visiblePoints, activityById])
+  // Cuando el grupo se separa: los recorridos del día (para una línea por grupo)
+  // y quién mira («Ver como»), para dejar en segundo plano lo que no es suyo.
+  const { data: travelers } = useTravelers(tripId)
+  const travelerIds = useMemo(() => (travelers ?? []).map(t => t.id), [travelers])
+  const viewAsId = usePlanStore(s => s.viewAs[tripId])
+  const viewAs = travelerIds.includes(viewAsId) ? viewAsId : null
+  const dayPaths = useMemo(
+    () => pathsForDay(visiblePoints, dayView ? travelerIds : [], p => activityById.get(p.activityId)?.traveler_ids),
+    [visiblePoints, dayView, travelerIds, activityById],
+  )
   const collections = useMemo(() => collectionsOf(favorites), [favorites])
   const categories = useMemo(() => {
     const present = new Set((favorites ?? []).map(f => f.category as string))
@@ -322,13 +339,24 @@ function LiveMap({ tripId }: { tripId: string }) {
         )}
 
         {/* Con un día elegido y sin la ruta real, una línea discontinua une sus paradas en orden. */}
-        {showStops && dayView && !(showRoute && canDrawRoute) && (
-          <RouteLine id="orden-del-dia" dashed width={3} color={routeColor} points={visiblePoints.map(p => ({ lat: p.lat!, lng: p.lng! }))} />
-        )}
+        {/* Si el grupo se separa, una línea por recorrido: nadie va de la parada de un grupo a la del otro. */}
+        {showStops && dayView && !(showRoute && canDrawRoute) && dayPaths.map((path, i) => {
+          const mine = !viewAs || path.travelerIds.includes(viewAs)
+          return (
+            <RouteLine
+              key={`orden-${dayPaths.length}-${i}`} id={`orden-del-dia-${i}`} dashed width={3}
+              color={dayPaths.length === 1 || (viewAs && mine) ? routeColor : !viewAs ? pathColors[i % pathColors.length] : mutedColor}
+              opacity={mine ? 1 : 0.55}
+              points={path.items.map(p => ({ lat: p.lat!, lng: p.lng! }))}
+            />
+          )
+        })}
 
         {/* Paradas del plan con ubicación: pines numerados, del color de su tipo */}
         {showStops && visiblePoints.map((p, i) => {
           const active = selectedStop?.key === p.key || hoveredActivityId === p.activityId
+          // «Ver como»: lo que no es tuyo se queda en segundo plano.
+          const notMine = !!viewAs && !participantsOf(activityById.get(p.activityId)?.traveler_ids, travelerIds).includes(viewAs)
           return (
             <MapMarker
               key={p.key}
@@ -338,6 +366,7 @@ function LiveMap({ tripId }: { tripId: string }) {
               z={active ? 15 : 5}
               onClick={() => selectStop(p)}
             >
+              <div className={notMine && !active ? 'opacity-45' : undefined}>
               <StopPin
                 n={i + 1}
                 tone={activityById.get(p.activityId)?.type ?? 'place'}
@@ -348,6 +377,7 @@ function LiveMap({ tripId }: { tripId: string }) {
                 time={dayView ? dayStops[i]?.time : undefined}
                 onHover={over => setHoveredActivity(over ? p.activityId : null)}
               />
+              </div>
             </MapMarker>
           )
         })}
@@ -555,6 +585,7 @@ function LiveMap({ tripId }: { tripId: string }) {
         <DayStrip
           date={dayDate}
           stops={dayStops}
+          travelers={travelers ?? []}
           activeKey={hoveredActivityId ? visiblePoints.find(p => p.activityId === hoveredActivityId)?.key ?? null : null}
           onSelect={selectStop}
           onHover={setHoveredActivity}

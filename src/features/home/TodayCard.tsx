@@ -14,7 +14,11 @@ import { buildDay, focusEntry, type DayEntry } from '@/lib/today'
 import { dayCities, resolveNames } from '@/lib/cities'
 import { lodgingByDayMap } from '@/lib/lodging'
 import type { DirectionsTarget } from '@/lib/directions'
-import type { Activity, ItineraryDay, Trip } from '@/types/database'
+import type { Activity, ItineraryDay, Traveler, Trip } from '@/types/database'
+import { participantsOf } from '@/lib/groups'
+import { useTravelers } from '@/lib/queries/travelers'
+import { usePlanStore } from '@/features/plan/planStore'
+import { WhoTag } from '@/features/plan/Who'
 import { DirectionsPanel } from '@/features/common/Directions'
 import { activityTarget } from '@/features/common/target'
 import { FlightStatusCard } from '@/features/common/FlightStatusCard'
@@ -46,12 +50,19 @@ export function TodayCard({ trip, activities, days }: {
   const todayStr = format(new Date(), 'yyyy-MM-dd')
   const todayDay = days?.find(d => d.date === todayStr)
 
+  // «Ver como» (el mismo ajuste que en el Plan): si el grupo se separa hoy,
+  // «Ahora» y «A continuación» son los de esa persona, no los del otro grupo.
+  const { data: travelers } = useTravelers(trip.id)
+  const viewAsId = usePlanStore(s => s.viewAs[trip.id])
   const todayActs = useMemo(() => {
     if (!todayDay) return []
+    const ids = (travelers ?? []).map(t => t.id)
+    const viewAs = ids.includes(viewAsId) ? viewAsId : null
     return (activities ?? [])
       .filter(a => a.day_id === todayDay.id && a.type !== 'hotel')
+      .filter(a => !viewAs || participantsOf(a.traveler_ids, ids).includes(viewAs))
       .sort((a, b) => (a.start_time ?? '99').localeCompare(b.start_time ?? '99'))
-  }, [activities, todayDay])
+  }, [activities, todayDay, travelers, viewAsId])
 
   // Se recalcula en cada render; con el minuto que cambia basta.
   const entries = useMemo(() => {
@@ -145,6 +156,7 @@ export function TodayCard({ trip, activities, days }: {
 
       {entries.length > 0 || lodgingActivity ? (
         <Timeline
+          travelers={travelers}
           tripId={trip.id} entries={entries} focusId={focus?.activity.id ?? null}
           lodging={lodgingActivity} onDirections={setDirectionsTo}
         />
@@ -181,8 +193,9 @@ export function TodayCard({ trip, activities, days }: {
 }
 
 /** El día como un solo hilo, con la misma línea de tiempo que el Plan y una parada destacada: la de ahora. */
-function Timeline({ tripId, entries, focusId, lodging, onDirections }: {
+function Timeline({ tripId, entries, focusId, lodging, travelers, onDirections }: {
   tripId: string
+  travelers?: Traveler[]
   entries: DayEntry[]
   focusId: string | null
   /** Dónde duermes: cierra el día como última parada. */
@@ -222,6 +235,8 @@ function Timeline({ tripId, entries, focusId, lodging, onDirections }: {
                     <span className={cn('min-w-0 flex-1 truncate font-serif text-base', (a.done || state === 'past') && 'text-muted-foreground', a.done && 'line-through')}>
                       {a.title}
                     </span>
+                    {/* Sin «Ver como» se ven las paradas de todos: cada una dice de quién es. */}
+                    {travelers && <WhoTag marked={a.traveler_ids} travelers={travelers} className="shrink-0 text-xs text-muted-foreground [&>span:last-child]:hidden" />}
                     {a.done && <Check className="size-4 shrink-0 text-success" aria-label="Hecho" />}
                   </Link>
                 )}

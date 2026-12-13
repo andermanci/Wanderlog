@@ -12,6 +12,7 @@ import { useSetActivityDone, useUpdateDayCities } from '@/lib/queries/itinerary'
 import { formatDayTotal, pairKey } from '@/lib/travelTime'
 import { dayCities, resolveNames } from '@/lib/cities'
 import { dayOrderOf, type Lodging } from '@/lib/lodging'
+import { groupLabel, pathsForDay, segmentsForDay } from '@/lib/groups'
 import type { Activity, DestinationGuide, ItineraryDay } from '@/types/database'
 import { TravelConnector } from './transit/TravelConnector'
 import { ActivityCard, LodgingRow, TimelineGap } from './ActivityCard'
@@ -19,6 +20,8 @@ import { TIMELINE } from './timeline'
 import { DayAlerts } from './DayAlerts'
 import { ConflictBadge, DayCities, DayConflicts, DayDriftNote } from './DayBits'
 import type { PlanData } from './usePlanData'
+import { usePlanStore } from './planStore'
+import { SplitBlock } from './SplitBlock'
 
 interface DayCardProps {
   tripId: string
@@ -60,6 +63,7 @@ export function DayCard({ tripId, day, index, plan, guides, weather, hasJournal,
   const arrivals = plan.arrivalsByDay.get(day.id) ?? []
   const lodging = plan.lodgingByDay.get(day.id) ?? []
   const conflicts = plan.conflictsByDay.get(day.id) ?? []
+  const drift = plan.driftByDay.get(day.id)
   const dt = plan.transitByDay.get(day.id)
   // Los hoteles se ordenan junto al resto: lista combinada por order_index.
   const items = [
@@ -67,14 +71,19 @@ export function DayCard({ tripId, day, index, plan, guides, weather, hasJournal,
     ...lodging.map(l => ({ id: l.activity.id, order: dayOrderOf(l.activity, day.id), act: null as Activity | null, lodge: l as Lodging | null })),
   ].sort((x, y) => x.order - y.order)
   const titleOf = (it: typeof items[number]) => it.act?.title ?? it.lodge?.activity.title
+  // El día en tramos: lo que se hace juntos y los ratos en que el grupo se separa
+  // (src/lib/groups.ts). Sin separaciones es un único tramo común: lo de siempre.
+  const segments = segmentsForDay(items, plan.travelerIds, it => (it.act ?? it.lodge?.activity)?.traveler_ids)
+  const viewAs = usePlanStore(s => s.viewAs[tripId] ?? null)
 
   const morningHotel = plan.morningHotelFor(day.id)
   const morningKey = morningHotel && items[0] ? pairKey(morningHotel.id, items[0].id) : null
+  // El hotel de la mañana como fila, para el primer trayecto de un día que empieza separado.
+  const morningItem = morningHotel ? { id: morningHotel.id, order: -1, act: morningHotel as Activity | null, lodge: null as Lodging | null } : undefined
   // Suma de los trayectos ya resueltos (los que faltan simplemente no cuentan).
-  const travelSeconds = items.slice(0, -1).reduce((sum, it, i) => {
-    const leg = legs.get(pairKey(it.id, items[i + 1].id))
-    return leg ? sum + leg.durationSeconds : sum
-  }, morningKey ? legs.get(morningKey)?.durationSeconds ?? 0 : 0)
+  // Si el grupo se separa, cuenta el recorrido más largo: nadie hace los dos.
+  const travelSeconds = Math.max(0, ...pathsForDay(plan.legItemsFor(day.id), plan.travelerIds, a => a.traveler_ids).map(path =>
+    path.items.slice(0, -1).reduce((sum, it, i) => sum + (legs.get(pairKey(it.id, path.items[i + 1].id))?.durationSeconds ?? 0), 0)))
 
   const hasDayAudioguide = plan.audioguideReadyDayIds.has(day.id)
   const cities = resolveNames(dayCities(day), guides)
@@ -103,6 +112,22 @@ export function DayCard({ tripId, day, index, plan, guides, weather, hasJournal,
     />
     </TimelineGap>
   )
+
+  const renderCard = (it: typeof items[number], sayWho: boolean) => it.lodge
+    ? <LodgingRow key={it.id} tripId={tripId} lodging={it.lodge} sortableId={`${it.id}::${day.id}`} editMode={editMode} />
+    : (
+      <ActivityCard
+        key={it.id} tripId={tripId} activity={it.act!} sortableId={`${it.id}::${day.id}`}
+        attachments={plan.tripAttachments?.filter(a => a.activity_id === it.id)}
+        hasAudioguide={plan.audioguideReadyIds.has(it.id)}
+        editMode={editMode} currency={plan.trip?.default_currency || undefined}
+        // Dentro de una rama ya lo dice su cabecera.
+        travelers={sayWho ? plan.travelers : undefined}
+        onEdit={a => navigate(`/trips/${tripId}/itinerary/${a.id}/edit`)}
+        onDelete={onDelete}
+        onToggleDone={a => setActivityDone.mutate({ id: a.id, done: !a.done, tripId })}
+      />
+    )
 
   return (
     <section id={`day-${day.date}`} data-day={day.id} className="scroll-mt-4" aria-label={format(date, "EEEE d 'de' MMMM", { locale: es })}>
@@ -141,7 +166,7 @@ export function DayCard({ tripId, day, index, plan, guides, weather, hasJournal,
             tripId={tripId} cities={cities} guides={guides} editMode={editMode}
             onChange={next => updateDayCities.mutate({ id: day.id, cities: next, tripId })}
           />
-          <DayDriftNote drift={plan.driftByDay.get(day.id)} />
+          <DayDriftNote drift={drift} who={drift?.travelerIds ? groupLabel(drift.travelerIds, plan.travelers) : undefined} />
 
           {/* Lo que se puede hacer con el día, con su nombre. Editando, lo primero es añadir. */}
           <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
@@ -203,28 +228,41 @@ export function DayCard({ tripId, day, index, plan, guides, weather, hasJournal,
                   </button>
                 ) : <p className="py-2 text-sm text-muted-foreground">Día libre: no hay nada planeado.</p>
               ) : (
-                <div className={TIMELINE}>
-                  {morningHotel && morningKey && legs.get(morningKey)
-                    && connector(morningKey, morningHotel.title, titleOf(items[0]), `Sales de ${morningHotel.title}`)}
-                  {items.flatMap((it, i) => {
-                    const sortableId = `${it.id}::${day.id}`
-                    const card = it.lodge
-                      ? <LodgingRow key={it.id} tripId={tripId} lodging={it.lodge} sortableId={sortableId} editMode={editMode} />
-                      : (
-                        <ActivityCard
-                          key={it.id} tripId={tripId} activity={it.act!} sortableId={sortableId}
-                          attachments={plan.tripAttachments?.filter(a => a.activity_id === it.id)}
-                          hasAudioguide={plan.audioguideReadyIds.has(it.id)}
-                          editMode={editMode} currency={plan.trip?.default_currency || undefined}
-                          onEdit={a => navigate(`/trips/${tripId}/itinerary/${a.id}/edit`)}
-                          onDelete={onDelete}
-                          onToggleDone={a => setActivityDone.mutate({ id: a.id, done: !a.done, tripId })}
-                        />
+                <>
+                  {segments.map((seg, si) => {
+                    const prev = segments[si - 1], next = segments[si + 1]
+                    if (seg.kind === 'common') {
+                      return (
+                        <div key={`seg-${si}`} className={TIMELINE}>
+                          {si === 0 && morningHotel && morningKey && legs.get(morningKey)
+                            && connector(morningKey, morningHotel.title, titleOf(seg.items[0]), `Sales de ${morningHotel.title}`)}
+                          {seg.items.flatMap((it, i) => {
+                            const after = seg.items[i + 1]
+                            return after ? [renderCard(it, true), connector(pairKey(it.id, after.id), titleOf(it), titleOf(after))] : [renderCard(it, true)]
+                          })}
+                        </div>
                       )
-                    const next = items[i + 1]
-                    return next ? [card, connector(pairKey(it.id, next.id), titleOf(it), titleOf(next))] : [card]
+                    }
+                    // El grupo se separa: una rama por grupo. La parada común de antes
+                    // (o el hotel de la mañana) y la de después dan el primer y el último trayecto.
+                    const before = prev?.kind === 'common' ? prev.items[prev.items.length - 1] : si === 0 ? morningItem : undefined
+                    const after = next?.kind === 'common' ? next.items[0] : undefined
+                    return (
+                      <SplitBlock
+                        key={`seg-${si}`}
+                        branches={seg.branches} free={seg.free} travelers={plan.travelers}
+                        before={before} after={after}
+                        idOf={it => it.id} titleOf={titleOf}
+                        timeOf={it => (it.act ?? it.lodge?.activity)?.start_time?.slice(0, 5) ?? null}
+                        renderCard={it => renderCard(it, false)}
+                        connector={(from, to, label) => legs.get(pairKey(from.id, to.id)) || dt?.legs.has(pairKey(from.id, to.id))
+                          ? connector(pairKey(from.id, to.id), titleOf(from), titleOf(to), label) : null}
+                        viewAs={viewAs}
+                        addHref={editMode ? ids => `/trips/${tripId}/itinerary/new?day=${day.id}&quien=${ids.join(',')}` : undefined}
+                      />
+                    )
                   })}
-                </div>
+                </>
               )}
             </SortableContext>
           </Droppable>

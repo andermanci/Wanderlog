@@ -49,13 +49,13 @@ function formatDrift(minutes: number): string {
  * es la forma natural de planear y no es un error, pero el camino existe y el
  * día acaba más tarde. Lo que se quiere saber es si el día cabe.
  */
-export function DayDriftNote({ drift }: { drift: DayDrift | undefined }) {
+export function DayDriftNote({ drift, who }: { drift: DayDrift | undefined; who?: string }) {
   if (!drift || drift.minutes <= 0) return null
   return (
     <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
       <Clock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <span>
-        Contando los trayectos acabarás {drift.projectedEnd
+        Contando los trayectos{who ? `, ${who}` : ''} {who ? 'acabarán' : 'acabarás'} {drift.projectedEnd
           ? <>sobre las <strong className="font-semibold text-foreground">{drift.projectedEnd}</strong> ({formatDrift(drift.minutes)} más de lo que has puesto)</>
           : <>{formatDrift(drift.minutes)} más tarde</>}.
       </span>

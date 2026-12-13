@@ -237,6 +237,7 @@ type ReorderUpdate = {
   day_id?: string
   order_index?: number
   day_orders?: Record<string, number>
+  traveler_ids?: string[]
 }
 
 export function useReorderActivities() {

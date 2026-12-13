@@ -17,6 +17,8 @@ interface ActivityPanelProps {
   activityId?: string
   /** En new: día preseleccionado (viene de ?day=). */
   defaultDayId?: string
+  /** Al crear desde una rama del día: quién va ya marcado. */
+  defaultTravelerIds?: string[]
   /** Cerrar el panel (quien lo monta navega de vuelta al Plan). */
   onClose: () => void
 }
@@ -34,7 +36,7 @@ const PICK_TITLES: Record<PickTarget, string> = {
  * con la flecha «atrás».
  *
  */
-export function ActivityPanel({ tripId, mode, activityId, defaultDayId, onClose }: ActivityPanelProps) {
+export function ActivityPanel({ tripId, mode, activityId, defaultDayId, defaultTravelerIds, onClose }: ActivityPanelProps) {
   const navigate = useNavigate()
   const { data: days, isLoading: loadingDays } = useItineraryDays(tripId)
   const { data: activities, isLoading: loadingActs } = useActivities(tripId)
@@ -114,6 +116,7 @@ export function ActivityPanel({ tripId, mode, activityId, defaultDayId, onClose 
         activity={activity}
         linkedDoc={linkedDoc}
         defaultDayId={defaultDayId}
+        defaultTravelerIds={defaultTravelerIds}
         pick={pick}
         onPick={setPick}
         onCancel={() => (activity ? navigate(detailUrl(activity.id)) : onClose())}

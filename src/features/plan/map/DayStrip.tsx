@@ -1,7 +1,8 @@
 import { ActivityIcon } from '@/design'
 import { cn, formatDate, ACTIVITY_LABELS } from '@/lib/utils'
 import type { RoutePoint } from '@/lib/route'
-import type { Activity } from '@/types/database'
+import type { Activity, Traveler } from '@/types/database'
+import { WhoTag } from '../Who'
 
 export interface DayStop {
   point: RoutePoint
@@ -13,9 +14,11 @@ export interface DayStop {
  * La agenda del día, abajo del mapa: una tarjeta por parada, en orden, con su
  * número (el mismo que el pin), la hora y qué es. Tocar una centra el mapa en ella.
  */
-export function DayStrip({ date, stops, activeKey, onSelect, onHover }: {
+export function DayStrip({ date, stops, travelers, activeKey, onSelect, onHover }: {
   date: string
   stops: DayStop[]
+  /** Viajeros del viaje: si una parada no es de todos, lleva sus iniciales. */
+  travelers: Traveler[]
   activeKey: string | null
   onSelect: (p: RoutePoint) => void
   onHover: (activityId: string | null) => void
@@ -58,6 +61,7 @@ export function DayStrip({ date, stops, activeKey, onSelect, onHover }: {
                     </span>
                   </span>
                   <span className="mt-0.5 block truncate font-serif text-base font-medium leading-tight">{p.label}</span>
+                  <WhoTag marked={activity?.traveler_ids} travelers={travelers} className="mt-0.5 max-w-full text-xs text-muted-foreground" />
                 </span>
               </button>
             </li>

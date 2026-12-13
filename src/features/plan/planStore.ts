@@ -35,6 +35,12 @@ interface PlanState {
    */
   mapPeek: boolean
   peekMap: () => void
+  /**
+   * «Ver como», por viaje: el viajero que usa este dispositivo. Cuando el grupo
+   * se separa, su rama se ve entera y las demás, resumidas. Sin elegir, todo.
+   */
+  viewAs: Record<string, string>
+  setViewAs: (tripId: string, travelerId: string | null) => void
 }
 
 export const usePlanStore = create<PlanState>()(persist(set => ({
@@ -49,8 +55,15 @@ export const usePlanStore = create<PlanState>()(persist(set => ({
   setMapHidden: mapHidden => set({ mapHidden, mapPeek: false }),
   mapPeek: false,
   peekMap: () => set({ mapPeek: true }),
+  viewAs: {},
+  setViewAs: (tripId, travelerId) => set(s => {
+    const next = { ...s.viewAs }
+    if (travelerId) next[tripId] = travelerId
+    else delete next[tripId]
+    return { viewAs: next }
+  }),
 }), {
   name: 'wanderlog-plan-map',
   // Solo la preferencia: lo demás es estado del momento.
-  partialize: s => ({ mapHidden: s.mapHidden }),
+  partialize: s => ({ mapHidden: s.mapHidden, viewAs: s.viewAs }),
 }))

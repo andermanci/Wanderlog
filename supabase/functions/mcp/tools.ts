@@ -174,11 +174,30 @@ const PROPS_ACT = {
   origin_lat: { type: ['number', 'null'] }, origin_lng: { type: ['number', 'null'] },
   destination_lat: { type: ['number', 'null'] }, destination_lng: { type: ['number', 'null'] },
   done: { type: 'boolean' },
+  viajeros: {
+    type: 'array', items: { type: 'string' },
+    description: 'Quién va, por nombre (los de ver_viaje). Solo cuando el grupo se separa: p. ej. ["Mikel","Alex"]. Lista vacía = todo el grupo. Dos actividades a la misma hora para grupos distintos no chocan.',
+  },
+}
+
+// «viajeros» por nombre → ids de los viajeros del viaje. Vacío = todo el grupo.
+async function idsDeViajeros(c: Ctx, tripId: string, nombres: unknown): Promise<string[]> {
+  if (!Array.isArray(nombres)) err('«viajeros» tiene que ser una lista de nombres.')
+  if (nombres.length === 0) return []
+  const viajeros = await q(c.db.from('travelers').select('id, name').eq('trip_id', tripId)) as { id: string; name: string }[]
+  const norm = (s: string) => s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const ids = (nombres as unknown[]).map(n => {
+    const v = viajeros.find(x => norm(x.name) === norm(String(n)))
+    return v?.id ?? err(`No hay ningún viajero llamado «${n}» en este viaje. Viajeros: ${viajeros.map(x => x.name).join(', ') || 'ninguno (se añaden con guardar_filas, tipo viajeros)'}.`)
+  })
+  // Marcarlos a todos es lo mismo que no marcar a nadie.
+  return ids.length === viajeros.length ? [] : [...new Set(ids)]
 }
 
 // Campos de una actividad a partir de lo que manda Claude (sin día ni orden).
 async function camposActividad(c: Ctx, a: Fila, tripId: string, yaTieneFoto: boolean): Promise<Fila> {
   const row = elegir(a, COLS_ACT)
+  if (a.viajeros !== undefined) row.traveler_ids = await idsDeViajeros(c, tripId, a.viajeros)
   if (row.type !== undefined && !TIPOS_ACT.includes(String(row.type))) err(`Tipo no válido: «${row.type}».`)
   const st = hora(a.start_time), et = hora(a.end_time)
   if (st !== undefined) row.start_time = st
@@ -441,14 +460,21 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'ver_plan', title: 'Ver el plan', annotations: LEE,
-    description: 'Las actividades del viaje día a día, en el orden en que salen en la app, con sus ids. Sin «fecha» devuelve todo el viaje con las descripciones recortadas; con «fecha», ese día completo.',
+    description: 'Las actividades del viaje día a día, en el orden en que salen en la app, con sus ids. Sin «fecha» devuelve todo el viaje con las descripciones recortadas; con «fecha», ese día completo. Si una actividad lleva «quien», es solo para esas personas: el grupo se separa en ese rato.',
     inputSchema: obj({ trip_id: TRIP, fecha: { type: 'string', description: 'Opcional: solo ese día (YYYY-MM-DD).' } }, ['trip_id']),
     run: async (a, c) => {
       const id = str(a, 'trip_id')
-      const [dias, acts] = await Promise.all([
+      const [dias, acts, viajeros] = await Promise.all([
         q(c.db.from('itinerary_days').select('id, date, cities').eq('trip_id', id).order('date')) as Promise<Fila[]>,
         q(c.db.from('activities').select('*').eq('trip_id', id)) as Promise<Fila[]>,
+        q(c.db.from('travelers').select('id, name').eq('trip_id', id)) as Promise<{ id: string; name: string }[]>,
       ])
+      // Quién va, por nombre; nada si va todo el grupo.
+      const quien = (x: Fila) => {
+        const ids = (x.traveler_ids ?? []) as string[]
+        const van = viajeros.filter(v => ids.includes(v.id)).map(v => v.name)
+        return van.length && van.length < viajeros.length ? { quien: van } : {}
+      }
       const uno = esFecha(a.fecha) ? a.fecha : null
       const indice = new Map(dias.map((d, i) => [d.id, i]))
       const corta = (s: unknown) => typeof s === 'string' && !uno && s.length > 220 ? `${s.slice(0, 220)}…` : s ?? null
@@ -467,6 +493,7 @@ export const TOOLS: Tool[] = [
           actividades: delDia.map(x => ({
             id: x.id, type: x.type, title: x.title, hora: hhmm(x.start_time), fin: hhmm(x.end_time),
             ...(esMov(x) ? { origin: x.origin, destination: x.destination } : { address: x.address, lat: x.lat, lng: x.lng }),
+            ...quien(x),
             price: x.price, done: x.done, tiene_foto: !!x.cover_image_url,
             description: corta(x.description), notes: corta(x.notes), external_link: x.external_link,
             ...(x.end_day_id ? { fecha_fin: dias[indice.get(x.end_day_id) ?? -1]?.date ?? null } : {}),
@@ -962,7 +989,7 @@ export const TOOLS: Tool[] = [
           description: null, address: null, start_time: null, end_time: null, price: null, external_link: null, notes: null,
           place_id: null, origin: null, destination: null, lat: null, lng: null, origin_lat: null, origin_lng: null,
           destination_lat: null, destination_lng: null, cover_image_url: null, done: false, origin_tz: null, destination_tz: null,
-          fixed_time: false, ...campos,
+          fixed_time: false, traveler_ids: [], ...campos,
           id: crypto.randomUUID(), date: fecha, end_date: n.fecha_fin ? enViaje(n.fecha_fin, String(n.title)) : null,
           day_orders: {}, order_index: 2000 + plan.length, created_at: new Date().toISOString(),
         })

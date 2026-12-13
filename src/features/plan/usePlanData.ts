@@ -21,6 +21,7 @@ import { useDocuments } from '@/lib/queries/documents'
 import { useTripAudioguidesReadiness } from '@/lib/queries/audioguides'
 import { buildRoutePoints } from '@/lib/route'
 import { dayOrderOf, lodgingByDayMap } from '@/lib/lodging'
+import { isForEveryone, participantsOf } from '@/lib/groups'
 import type { Activity, DayAlert } from '@/types/database'
 
 /** Qué trayectos se piden a la IA: un día, el viaje entero, o uno solo (`onlyKey`). */
@@ -279,10 +280,19 @@ export function usePlanData(tripId: string) {
     const reordered = [...items.slice(0, newIndex), activeActivity, ...items.slice(newIndex)]
     // El hotel guarda su posición SOLO en este día (day_orders); el resto adopta
     // el día destino con su order_index. Así reordenar un día no afecta a los demás.
+    // Soltarla sobre una parada de un grupo la mete en esa rama: adopta a
+    // quienes van. (Sobre una parada común no cambia nada: puede ser solo reordenar.)
+    const overActivity = overP.aid ? activities?.find(a => a.id === overP.aid) : undefined
+    const joinGroup = !isHotel && overActivity && overActivity.type !== 'hotel'
+      && !isForEveryone(overActivity.traveler_ids, travelerIds)
+      ? participantsOf(overActivity.traveler_ids, travelerIds) : null
     const updates = reordered.map((a, i) =>
       a.type === 'hotel'
         ? { id: a.id, trip_id: tripId, day_orders: { ...(a.day_orders ?? {}), [targetDay]: i } }
-        : { id: a.id, trip_id: tripId, day_id: targetDay, order_index: i },
+        : {
+          id: a.id, trip_id: tripId, day_id: targetDay, order_index: i,
+          ...(joinGroup && a.id === activeAid ? { traveler_ids: joinGroup } : {}),
+        },
     )
     reorderActivities.mutate(updates)
   }
@@ -307,7 +317,7 @@ export function usePlanData(tripId: string) {
     canEdit, editMode, setMode,
     audioguideReadyIds, audioguideReadyDayIds,
     activitiesByDay, dayDateById, arrivalsByDay, lodgingByDay, alertsByDay, hasRoute,
-    morningHotelFor,
+    morningHotelFor, legItemsFor,
     travelTimes, legs, transitRows, transitByDay, transitDrivingTotal, transitPendingTotal,
     transitScope, setTransitScope, transitLegs, transitRedo,
     conflictsByDay, legSeverity, driftByDay,

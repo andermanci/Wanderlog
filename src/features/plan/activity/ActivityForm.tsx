@@ -7,9 +7,10 @@ import { CalendarPlus, ChevronDown, ImagePlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { ActivityIcon, Button, Field, Input, Notice, Select, Spinner, SwitchRow, Textarea } from '@/design'
 import { FileField } from '@/features/wallet/FileField'
-import {
-  displayCover, rehostPlacePhoto, uploadActivityCover, useCreateActivity, useUpdateActivity,
-} from '@/lib/queries/itinerary'
+import { displayCover, rehostPlacePhoto, uploadActivityCover, useCreateActivity, useUpdateActivity, useActivities, useReorderActivities } from '@/lib/queries/itinerary'
+import { useTravelers } from '@/lib/queries/travelers'
+import { WhoPicker } from '../Who'
+import { isForEveryone, participantsOf } from '@/lib/groups'
 import { useCreateDocument, useUpdateDocument } from '@/lib/queries/documents'
 import { useTrip } from '@/lib/queries/trips'
 import { geocodeQueryOptions } from '@/lib/geocode'
@@ -58,6 +59,8 @@ interface ActivityFormProps {
   /** Reserva (documento) ya vinculada, para precargar sus datos. */
   linkedDoc: Document | null
   defaultDayId?: string
+  /** Al crear desde una rama: quién va ya marcado. */
+  defaultTravelerIds?: string[]
   /** Paso «elegir ubicación» abierto (lo gobierna el panel, que pinta su título y su «atrás»). */
   pick: PickTarget | null
   onPick: (target: PickTarget | null) => void
@@ -69,7 +72,7 @@ interface ActivityFormProps {
 // calculados (y `key` por actividad). Así el tipo y los demás campos salen bien
 // desde el primer render, sin reset() en efectos que se pisen con los refetch.
 export function ActivityForm({
-  tripId, days, activity, linkedDoc, defaultDayId, pick, onPick, onCancel, onSaved,
+  tripId, days, activity, linkedDoc, defaultDayId, defaultTravelerIds, pick, onPick, onCancel, onSaved,
 }: ActivityFormProps) {
   const isEdit = !!activity
   const { user } = useAuthStore()
@@ -83,6 +86,11 @@ export function ActivityForm({
   })
   const createActivity = useCreateActivity()
   const updateActivity = useUpdateActivity()
+  // Quién va (vacío = todos). Solo se pregunta si hay con quién separarse.
+  const { data: travelers } = useTravelers(tripId)
+  const [who, setWho] = useState<string[]>(() => activity?.traveler_ids ?? defaultTravelerIds ?? [])
+  const { data: dayActivities } = useActivities(tripId)
+  const reorderActivities = useReorderActivities()
   const createDoc = useCreateDocument()
   const updateDoc = useUpdateDocument()
 
@@ -188,6 +196,7 @@ export function ActivityForm({
       order_index: activity?.order_index ?? 0,
       place_id: activity?.place_id ?? null,
       cover_image_url: coverUrl,
+      traveler_ids: who,
       lat: !isTransport && values.address ? coords.address?.lat ?? null : null,
       lng: !isTransport && values.address ? coords.address?.lng ?? null : null,
       origin_lat: isTransport && values.origin ? coords.origin?.lat ?? null : null,
@@ -201,6 +210,28 @@ export function ActivityForm({
         await updateActivity.mutateAsync({ id: activity.id, ...payload })
         savedId = activity.id
       } else {
+        // Algo nuevo para un grupo va DETRÁS de lo último que ese grupo tiene ese
+        // día, dentro de su rama; si no, caería al principio y partiría el tramo.
+        // Se abre hueco corriendo un puesto lo que viene después (hoteles incluidos).
+        const all = (travelers ?? []).map(t => t.id)
+        const sameGroup = (a: Activity) => a.day_id === payload.day_id && a.type !== 'hotel'
+          && !isForEveryone(a.traveler_ids, all)
+          && participantsOf(a.traveler_ids, all).join() === participantsOf(who, all).join()
+        const last = isForEveryone(who, all) ? undefined
+          : (dayActivities ?? []).filter(sameGroup).sort((x, y) => y.order_index - x.order_index)[0]
+        if (last) {
+          const at = last.order_index + 1
+          type Shift = { id: string; trip_id: string; order_index?: number; day_orders?: Record<string, number> }
+          const shifted = (dayActivities ?? []).flatMap((a): Shift[] => {
+            if (a.type === 'hotel') {
+              const o = a.day_orders?.[payload.day_id]
+              return o != null && o >= at ? [{ id: a.id, trip_id: tripId, day_orders: { ...a.day_orders, [payload.day_id]: o + 1 } }] : []
+            }
+            return a.day_id === payload.day_id && a.order_index >= at ? [{ id: a.id, trip_id: tripId, order_index: a.order_index + 1 }] : []
+          })
+          if (shifted.length) await reorderActivities.mutateAsync(shifted)
+          payload.order_index = at
+        }
         const created = await createActivity.mutateAsync(payload)
         savedId = created.id
       }
@@ -298,6 +329,12 @@ export function ActivityForm({
               <Input type="time" {...register('end_time')} />
             </Field>
           </div>
+
+          {(travelers?.length ?? 0) >= 2 && (
+            <Field label="¿Quién va?" hint={who.length ? 'Los demás quedan libres para otro plan a esa hora.' : undefined}>
+              <WhoPicker value={who} onChange={setWho} travelers={travelers!} />
+            </Field>
+          )}
 
           {/* Hora fija: distingue una cita de un rato aproximado. Solo las citas
               avisan si no da tiempo a llegar; si no, encadenar museos teñiría el

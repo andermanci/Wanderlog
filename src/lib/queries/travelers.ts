@@ -58,6 +58,14 @@ export function useDeleteTraveler() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, tripId }: { id: string; tripId: string }) => {
+      // Las actividades guardan quién va en un array sin clave foránea (067):
+      // se le quita de ellas antes de borrarlo. Si era el único marcado, la
+      // actividad vuelve a ser de todos. La app ignora igualmente un id colgado
+      // (src/lib/groups.ts), así que un fallo aquí no rompe nada.
+      const { data: marked } = await supabase
+        .from('activities').select('id, traveler_ids').eq('trip_id', tripId).contains('traveler_ids', [id])
+      await Promise.all((marked ?? []).map(a =>
+        supabase.from('activities').update({ traveler_ids: a.traveler_ids.filter(t => t !== id) }).eq('id', a.id)))
       const { error } = await supabase.from('travelers').delete().eq('id', id)
       if (error) throw error
       return { tripId }
@@ -66,6 +74,7 @@ export function useDeleteTraveler() {
       qc.invalidateQueries({ queryKey: travelerKeys.all(tripId) })
       // Los documentos quedan con traveler_id = null (on delete set null).
       qc.invalidateQueries({ queryKey: ['documents', tripId] })
+      qc.invalidateQueries({ queryKey: ['activities', tripId] })
       toast.success('Viajero eliminado')
     },
     onError: () => toast.error('Error al eliminar viajero'),

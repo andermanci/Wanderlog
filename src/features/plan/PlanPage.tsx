@@ -4,7 +4,7 @@ import { DndContext, PointerSensor, TouchSensor, closestCenter, useSensor, useSe
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import {
-  CalendarRange, ChevronRight, ChevronsDownUp, ChevronsUpDown, Layers, Lightbulb, Map as MapIcon, Pencil, Plus, Route, TrainFront,
+  CalendarRange, ChevronRight, ChevronsDownUp, ChevronsUpDown, Layers, Lightbulb, Map as MapIcon, Pencil, Plus, Route, TrainFront, UserRound, Users,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button, Chip, Confirm, Empty, Menu, Segmented, Skeleton, useIsMobile } from '@/design'
@@ -57,6 +57,10 @@ export function PlanPage() {
   const mapPeek = usePlanStore(s => s.mapPeek)
   const setMapHidden = usePlanStore(s => s.setMapHidden)
   const peekMap = usePlanStore(s => s.peekMap)
+  const setViewAs = usePlanStore(s => s.setViewAs)
+  const viewAsId = usePlanStore(s => s.viewAs[tripId])
+  // Si ese viajero ya no existe, se vuelve a ver todo.
+  const viewAsTraveler = plan.travelers.find(t => t.id === viewAsId)
 
   const [deleteTarget, setDeleteTarget] = useState<Activity | null>(null)
   const [journalDay, setJournalDay] = useState<ItineraryDay | null>(null)
@@ -195,6 +199,32 @@ export function PlanPage() {
                     <span className="sr-only md:not-sr-only">{editMode ? 'Editando' : 'Editar'}</span>
                     <span className="sr-only">{editMode ? ': pulsa para solo ver' : ''}</span>
                   </Chip>
+                )}
+                {/* «Ver como»: quién usa este móvil. Solo si el viaje tiene con quién separarse. */}
+                {plan.travelers.length >= 2 && (
+                  <Menu
+                    align="end"
+                    trigger={(
+                      <button
+                        type="button" aria-label={viewAsTraveler ? `Viendo el plan como ${viewAsTraveler.name}. Cambiar` : 'Ver el plan como un viajero'}
+                        className={cn(
+                          'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-sm font-medium transition-colors md:h-9 md:px-3',
+                          viewAsTraveler ? 'border-foreground bg-foreground text-background' : 'border-border-strong bg-card hover:bg-secondary',
+                        )}
+                      >
+                        <UserRound className="size-4" aria-hidden="true" />
+                        <span className={cn(!viewAsTraveler && 'sr-only md:not-sr-only')}>{viewAsTraveler?.name ?? 'Ver como'}</span>
+                      </button>
+                    )}
+                    items={[
+                      { label: 'Todos', hint: 'El plan completo, con todas las ramas', icon: Users, onSelect: () => setViewAs(tripId, null) },
+                      ...plan.travelers.map((t, i) => ({
+                        label: t.name, icon: UserRound, separated: i === 0,
+                        hint: viewAsTraveler?.id === t.id ? 'Lo estás viendo así' : undefined,
+                        onSelect: () => setViewAs(tripId, t.id),
+                      })),
+                    ]}
+                  />
                 )}
                 <Menu
                   label="Más opciones del plan"
@@ -345,7 +375,8 @@ export function PlanPage() {
         <ActivityPanel
           tripId={tripId} mode={panelMode} activityId={activityId}
           // Sin día indicado, lo nuevo va al día de hoy si el viaje está en curso.
-          defaultDayId={searchParams.get('day') ?? days?.find(d => d.date === todayStr)?.id} onClose={closePanel}
+          defaultDayId={searchParams.get('day') ?? days?.find(d => d.date === todayStr)?.id}
+          defaultTravelerIds={searchParams.get('quien')?.split(',').filter(Boolean)} onClose={closePanel}
         />
       )}
       {trip && days && (

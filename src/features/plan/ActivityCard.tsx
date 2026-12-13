@@ -10,7 +10,9 @@ import { displayCover } from '@/lib/queries/itinerary'
 import { useWalletPassStore } from '@/store/walletPassStore'
 import { buildAttachmentPass } from '@/lib/wallet/pass'
 import type { Lodging } from '@/lib/lodging'
-import type { Activity, ActivityAttachment } from '@/types/database'
+import { isForEveryone } from '@/lib/groups'
+import type { Activity, ActivityAttachment, Traveler } from '@/types/database'
+import { WhoTag } from './Who'
 import { usePlanStore } from './planStore'
 import { TIMELINE_GRID } from './timeline'
 
@@ -47,6 +49,8 @@ interface ActivityCardProps {
   /** Editando: asa de arrastre y menú. Viendo: el nodo del raíl marca la actividad como hecha. */
   editMode: boolean
   currency?: string
+  /** Viajeros del viaje, para decir quién va cuando no son todos. Dentro de una rama no se pasa. */
+  travelers?: Traveler[]
   onEdit: (a: Activity) => void
   onDelete: (a: Activity) => void
   onToggleDone: (a: Activity) => void
@@ -56,7 +60,7 @@ interface ActivityCardProps {
  * Una parada del día en la línea de tiempo: la hora a la izquierda, su icono
  * sobre el raíl y, a la derecha, lo que es. Se pulsa para abrirla.
  */
-export function ActivityCard({ tripId, activity: a, sortableId, attachments = [], hasAudioguide, editMode, currency, onEdit, onDelete, onToggleDone }: ActivityCardProps) {
+export function ActivityCard({ tripId, activity: a, sortableId, attachments = [], hasAudioguide, editMode, currency, travelers, onEdit, onDelete, onToggleDone }: ActivityCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: sortableId })
   const openPass = useWalletPassStore(s => s.openPass)
   const hovered = usePlanStore(s => s.hoveredActivityId === a.id)
@@ -66,6 +70,8 @@ export function ActivityCard({ tripId, activity: a, sortableId, attachments = []
     ? `${a.origin ?? ''}${a.origin && a.destination ? ' → ' : ''}${a.destination ?? ''}`
     : a.address
   const otherDay = !!a.end_day_id && a.end_day_id !== a.day_id
+  // Dentro de una rama ya lo dice su cabecera: `travelers` solo llega cuando hay que decirlo aquí.
+  const partial = !!travelers && !isForEveryone(a.traveler_ids, travelers.map(t => t.id))
 
   const node = (
     // El tono suave es translúcido: va sobre una base opaca que tapa el raíl.
@@ -128,8 +134,9 @@ export function ActivityCard({ tripId, activity: a, sortableId, attachments = []
               </span>
             )}
             {a.description && <span className="mt-1 text-sm text-muted-foreground line-clamp-2 break-words">{a.description}</span>}
-            {(hasAudioguide || a.price != null || otherDay) && (
+            {(hasAudioguide || a.price != null || otherDay || partial) && (
               <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-muted-foreground">
+                {partial && <WhoTag marked={a.traveler_ids} travelers={travelers!} className="text-foreground" />}
                 {otherDay && <span className="text-accent-foreground">{a.type === 'hotel' ? 'Estancia' : 'Llega otro día'}</span>}
                 {hasAudioguide && <span className="flex items-center gap-1 text-accent-foreground"><Headphones className="size-3.5" aria-hidden="true" /> Audioguía</span>}
                 {a.price != null && <span className="tabular-nums">{formatCurrency(a.price, currency)}</span>}
