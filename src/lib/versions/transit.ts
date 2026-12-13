@@ -5,6 +5,7 @@ import {
 import { transitVerdict, type TransitVerdict } from '@/lib/transit/exchange'
 import type { Activity } from '@/types/database'
 import { sequenceOn } from './snapshot'
+import { legPairsForDay } from '@/lib/groups'
 
 // Los trayectos de un día de una versión, con su ruta en transporte público
 // si la versión la trae y sigue valiendo (los extremos no se han movido).
@@ -30,20 +31,25 @@ export function indexTransit(transit: VersionTransit[] | null | undefined): Map<
   return new Map((transit ?? []).map(r => [pairKey(r.from_activity_id, r.to_activity_id), r]))
 }
 
-export function legsOn(snap: SnapshotActivity[], routes: Map<string, VersionTransit>, date: string): VersionLeg[] {
+// `travelerIds`: los viajeros del viaje. Con ellos, cuando el grupo se separa
+// los tramos son los de cada recorrido (src/lib/groups.ts), igual que en el Plan.
+export function legsOn(
+  snap: SnapshotActivity[], routes: Map<string, VersionTransit>, date: string, travelerIds: readonly string[] = [],
+): VersionLeg[] {
   const seq = sequenceOn(snap, date)
   const legs: VersionLeg[] = []
-  for (let i = 0; i < seq.length - 1; i++) {
-    const origin = exitPoint(asActivity(seq[i]))
-    const destination = entryPoint(asActivity(seq[i + 1]))
+  // Una versión guardada antes de la 067 no trae `traveler_ids`: cuenta como «todos».
+  for (const [from, to] of legPairsForDay(seq, travelerIds, a => a.traveler_ids)) {
+    const origin = exitPoint(asActivity(from))
+    const destination = entryPoint(asActivity(to))
     if (!origin || !destination) continue
     const km = haversineKm(origin, destination)
     if (km > MAX_CONNECTOR_KM) continue
-    const key = pairKey(seq[i].id, seq[i + 1].id)
+    const key = pairKey(from.id, to.id)
     const saved = routes.get(key)
     const route = saved && saved.coords_sig === transitSig(origin, destination) ? saved : null
     legs.push({
-      key, from: seq[i], to: seq[i + 1], origin, destination, km,
+      key, from, to, origin, destination, km,
       long: km > WALK_THRESHOLD_KM,
       route,
       verdict: route ? transitVerdict(route as TransitRoute, origin, destination) : null,

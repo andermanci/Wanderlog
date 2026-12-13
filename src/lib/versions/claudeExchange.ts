@@ -265,7 +265,7 @@ function blank(id: string): SnapshotActivity {
     id, type: 'place', title: '', description: null, address: null, start_time: null, end_time: null,
     price: null, external_link: null, notes: null, order_index: 0, place_id: null, origin: null, destination: null,
     lat: null, lng: null, origin_lat: null, origin_lng: null, destination_lat: null, destination_lng: null,
-    cover_image_url: null, day_orders: {}, done: false, origin_tz: null, destination_tz: null, fixed_time: false,
+    cover_image_url: null, day_orders: {}, done: false, origin_tz: null, destination_tz: null, fixed_time: false, traveler_ids: [],
     created_at: new Date().toISOString(), date: '', end_date: null,
   }
 }

@@ -9,7 +9,7 @@ const DATES = ['2026-11-21', '2026-11-22', '2026-11-23']
 
 let seq = 0
 const snap = (a: Partial<SnapshotActivity> & { id: string; date: string }): SnapshotActivity => ({
-  type: 'place', title: a.id, description: null, address: null,
+  type: 'place', title: a.id, description: null, address: null, traveler_ids: [],
   start_time: null, end_time: null, price: null, external_link: null, notes: null,
   order_index: ++seq, place_id: null, origin: null, destination: null,
   lat: null, lng: null, origin_lat: null, origin_lng: null,

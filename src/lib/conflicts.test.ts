@@ -15,7 +15,7 @@ const day: ItineraryDay = {
 let seq = 0
 const act = (a: Partial<Activity> & { title: string }): Activity => ({
   id: a.id ?? `a${++seq}`,
-  trip_id: 't', day_id: DAY_ID, end_day_id: null,
+  trip_id: 't', day_id: DAY_ID, end_day_id: null, traveler_ids: [],
   type: 'activity', description: null, address: null,
   start_time: null, end_time: null, price: null, external_link: null, notes: null,
   order_index: seq, place_id: null, origin: null, destination: null,
@@ -352,5 +352,41 @@ describe('detectTripConflicts', () => {
 
   it('un día sin nada no genera conflictos', () => {
     expect(run([])).toEqual([])
+  })
+})
+
+describe('cuando el grupo se separa', () => {
+  const FAMILY = ['mikel', 'nerea', 'karle', 'alex']
+  const base = (items: Activity[]) => ({
+    days: [day],
+    itemsFor: () => items,
+    arrivalsFor: () => [],
+    dateByDayId: new Map([[DAY_ID, DATE]]),
+    zones: noZones,
+    legs: new Map<string, TravelLeg>(),
+    today: '2026-01-01',
+    bookedIds: new Set<string>(),
+  })
+  const estadio = act({ title: 'Estadio', start_time: '14:30:00', end_time: '16:00:00', traveler_ids: ['mikel', 'alex'] })
+  const tiendas = act({ title: 'Tiendas', start_time: '14:15:00', end_time: '16:00:00', traveler_ids: ['nerea', 'karle'] })
+
+  it('dos cosas a la vez de grupos distintos no son un solape', () => {
+    const r = detectTripConflicts({ ...base([tiendas, estadio]), travelerIds: FAMILY })
+    expect(r.byDay.size).toBe(0)
+  })
+  it('sin viajeros en el viaje, lo marcado no cuenta: sigue siendo un solape', () => {
+    const r = detectTripConflicts(base([tiendas, estadio]))
+    expect(r.byDay.get(DAY_ID)?.some(c => c.kind === 'overlap')).toBe(true)
+  })
+  it('si alguien va a las dos, sí se solapan', () => {
+    const conMikel = { ...tiendas, traveler_ids: ['nerea', 'mikel'] }
+    const r = detectTripConflicts({ ...base([conMikel, estadio]), travelerIds: FAMILY })
+    expect(r.byDay.get(DAY_ID)?.some(c => c.kind === 'overlap')).toBe(true)
+  })
+  it('un solape del tramo común se avisa una sola vez', () => {
+    const a = act({ title: 'A', start_time: '10:00:00', end_time: '11:30:00' })
+    const b = act({ title: 'B', start_time: '11:00:00', end_time: '12:00:00' })
+    const r = detectTripConflicts({ ...base([a, b, tiendas, estadio]), travelerIds: FAMILY })
+    expect(r.byDay.get(DAY_ID)?.filter(c => c.kind === 'overlap')).toHaveLength(1)
   })
 })

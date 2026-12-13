@@ -63,6 +63,8 @@ export interface DayDiff {
 export function diffItineraries(
   a: SnapshotActivity[], b: SnapshotActivity[], dates: string[],
   transitA?: VersionTransit[] | null, transitB?: VersionTransit[] | null,
+  /** Viajeros del viaje: los trayectos se comparan por recorrido cuando el grupo se separa. */
+  travelerIds: readonly string[] = [],
 ): DayDiff[] {
   const inA = new Map(a.map(x => [x.id, x]))
   const inB = new Map(b.map(x => [x.id, x]))
@@ -100,8 +102,8 @@ export function diffItineraries(
     const stayingB = dayB.filter(x => inA.get(x.id)?.date === date).map(x => x.id)
     const reordered = stayingA.join() !== stayingB.join()
 
-    const legsA = legsOn(a, routesA, date)
-    const legsB = legsOn(b, routesB, date)
+    const legsA = legsOn(a, routesA, date, travelerIds)
+    const legsB = legsOn(b, routesB, date, travelerIds)
     const transit = compareTransit
       ? diffTransit(legsA, legsB)
       : { a: legsA, b: legsB, changes: new Map(), dropped: new Set<string>() }

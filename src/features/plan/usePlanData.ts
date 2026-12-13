@@ -15,6 +15,7 @@ import { detectTripConflicts } from '@/lib/conflicts'
 import { resolveEditMode, useItineraryModeStore } from '@/store/itineraryModeStore'
 import { useDayAlerts } from '@/lib/queries/dayAlerts'
 import { useTrip } from '@/lib/queries/trips'
+import { useTravelers } from '@/lib/queries/travelers'
 import { useTripAttachments } from '@/lib/queries/attachments'
 import { useDocuments } from '@/lib/queries/documents'
 import { useTripAudioguidesReadiness } from '@/lib/queries/audioguides'
@@ -40,6 +41,9 @@ export function usePlanData(tripId: string) {
   const { data: audioguideReadiness } = useTripAudioguidesReadiness(tripId)
   const { data: dayAlerts } = useDayAlerts(tripId)
   const { data: myRole } = useTripRole(tripId)
+  // Los viajeros, para saber quién va a cada cosa cuando el grupo se separa.
+  const { data: travelers } = useTravelers(tripId)
+  const travelerIds = useMemo(() => (travelers ?? []).map(t => t.id), [travelers])
   const { mode, setMode } = useItineraryModeStore()
   const upsertDays = useUpsertDays()
   const reorderActivities = useReorderActivities()
@@ -139,7 +143,7 @@ export function usePlanData(tripId: string) {
   }
 
   // Tiempos de viaje (a pie / en coche) entre paradas consecutivas de cada día.
-  const travelTimes = useTripTravelTimes({ days, combinedItemsFor: legItemsFor, collapsedDays })
+  const travelTimes = useTripTravelTimes({ days, combinedItemsFor: legItemsFor, collapsedDays, travelerIds })
 
   // Transporte público: para cada trayecto en coche, la ruta guardada (si la
   // hay y sigue vigente) y los que faltan por sugerir. Si una ruta compensa,
@@ -150,7 +154,7 @@ export function usePlanData(tripId: string) {
     const rowsByPair = new Map((transitRows ?? []).map(r => [pairKey(r.from_activity_id, r.to_activity_id), r]))
     const map = new Map<string, DayTransit & { legs: Map<string, PendingLeg>; walking: PendingLeg[] }>()
     for (const day of days ?? []) {
-      const all = legsForDay(legItemsFor(day.id))
+      const all = legsForDay(legItemsFor(day.id), travelerIds)
       const driving = all.filter(l => l.mode === 'DRIVING')
       map.set(day.id, {
         ...dayTransit(driving, rowsByPair),
@@ -159,7 +163,7 @@ export function usePlanData(tripId: string) {
       })
     }
     return map
-  }, [days, activities, transitRows]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [days, activities, transitRows, travelerIds]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const legs = useMemo(() => {
     const merged = new Map(travelTimes)
@@ -236,13 +240,14 @@ export function usePlanData(tripId: string) {
   const { byDay: conflictsByDay, legSeverity, driftByDay } = useMemo(() => detectTripConflicts({
     days: days ?? [],
     itemsFor: combinedItemsFor,
+    travelerIds,
     arrivalsFor: (dayId: string) => arrivalsByDay.get(dayId) ?? [],
     dateByDayId: new Map((days ?? []).map(d => [d.id, d.date])),
     zones,
     legs,
     today: format(new Date(), 'yyyy-MM-dd'),
     bookedIds,
-  }), [days, activities, arrivalsByDay, zones, legs, bookedIds]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [days, activities, arrivalsByDay, zones, legs, bookedIds, travelerIds]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event
@@ -298,6 +303,7 @@ export function usePlanData(tripId: string) {
 
   return {
     trip, days, activities, tripAttachments, loading: loadingDays || loadingActs,
+    travelers: travelers ?? [], travelerIds,
     canEdit, editMode, setMode,
     audioguideReadyIds, audioguideReadyDayIds,
     activitiesByDay, dayDateById, arrivalsByDay, lodgingByDay, alertsByDay, hasRoute,

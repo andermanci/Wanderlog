@@ -14,6 +14,7 @@ import {
 import {
   buildExportFile, ImportError, parseClaudeResponse, type ExportPrefs, type ImportResult,
 } from '@/lib/versions/claudeExchange'
+import { useTravelers } from '@/lib/queries/travelers'
 import { diffItineraries, totalsOf } from '@/lib/versions/diff'
 import { versionMetrics } from '@/lib/versions/metrics'
 import type { ItineraryDay, ItineraryVersion, SnapshotActivity, Trip, VersionTransit } from '@/types/database'
@@ -46,6 +47,8 @@ const SOURCE_LOOK: Record<ItineraryVersion['source'], { icon: LucideIcon; tone: 
 export function VersionsPanel({ open, onOpenChange, trip, days, live, liveTransit, canEdit }: VersionsPanelProps) {
   const navigate = useNavigate()
   const { data: versions, isLoading } = useItineraryVersions(trip.id)
+  const { data: travelers } = useTravelers(trip.id)
+  const travelerIds = useMemo(() => (travelers ?? []).map(t => t.id), [travelers])
   const save = useSaveVersion(trip.id)
   const restore = useRestoreVersion(trip.id)
   const del = useDeleteVersion(trip.id)
@@ -73,8 +76,8 @@ export function VersionsPanel({ open, onOpenChange, trip, days, live, liveTransi
   }
 
   const restoreTotals = useMemo(
-    () => restoreTarget && totalsOf(diffItineraries(live, restoreTarget.snapshot, dates, liveTransit, restoreTarget.transit)),
-    [restoreTarget, live, dates, liveTransit],
+    () => restoreTarget && totalsOf(diffItineraries(live, restoreTarget.snapshot, dates, liveTransit, restoreTarget.transit, travelerIds)),
+    [restoreTarget, live, dates, liveTransit, travelerIds],
   )
 
   const ai = view === 'ai' && canEdit
@@ -150,7 +153,7 @@ export function VersionsPanel({ open, onOpenChange, trip, days, live, liveTransi
                   {versions.map(v => (
                     <li key={v.id}>
                       <VersionCard
-                        version={v} live={live} liveTransit={liveTransit} dates={dates} canEdit={canEdit} tripId={trip.id}
+                        version={v} live={live} liveTransit={liveTransit} dates={dates} canEdit={canEdit} tripId={trip.id} travelerIds={travelerIds}
                         onCompare={() => compare(v)} onRestore={() => setRestoreTarget(v)} onDelete={() => setDeleteTarget(v)}
                       />
                     </li>
@@ -212,13 +215,14 @@ export function VersionsPanel({ open, onOpenChange, trip, days, live, liveTransi
   )
 }
 
-function VersionCard({ version: v, live, liveTransit, dates, canEdit, tripId, onCompare, onRestore, onDelete }: {
+function VersionCard({ version: v, live, liveTransit, dates, canEdit, tripId, travelerIds, onCompare, onRestore, onDelete }: {
   version: ItineraryVersion
   live: SnapshotActivity[]
   liveTransit: VersionTransit[]
   dates: string[]
   canEdit: boolean
   tripId: string
+  travelerIds: string[]
   onCompare: () => void
   onRestore: () => void
   onDelete: () => void
@@ -230,9 +234,9 @@ function VersionCard({ version: v, live, liveTransit, dates, canEdit, tripId, on
 
   // Cuánto se aleja del plan actual: lo que ayuda a reconocer cada versión.
   const { totals, kmDelta } = useMemo(() => ({
-    totals: totalsOf(diffItineraries(live, v.snapshot, dates, liveTransit, v.transit)),
+    totals: totalsOf(diffItineraries(live, v.snapshot, dates, liveTransit, v.transit, travelerIds)),
     kmDelta: versionMetrics(v.snapshot, dates).km - versionMetrics(live, dates).km,
-  }), [v.snapshot, v.transit, live, liveTransit, dates])
+  }), [v.snapshot, v.transit, live, liveTransit, dates, travelerIds])
   const changed = hasChanges(totals)
 
   return (

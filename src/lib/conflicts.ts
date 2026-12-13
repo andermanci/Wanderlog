@@ -2,6 +2,7 @@ import type { Activity, ItineraryDay } from '@/types/database'
 import { pairKey, isMove, type TravelLeg } from '@/lib/travelTime'
 import { wallToUtcMs, comparableZones, type Zone } from '@/lib/timezone'
 import { zoneOf, type DayZones } from '@/lib/dayTz'
+import { pathsForDay } from '@/lib/groups'
 
 // Detección de conflictos en el itinerario. La app ya calcula el tiempo de
 // trayecto real entre paradas y ya guarda las horas de cada actividad — esto es
@@ -288,6 +289,12 @@ function addMinutesToWall(time: string, add: number): string {
 export interface TripConflictInput {
   days: ItineraryDay[]
   itemsFor: (dayId: string) => Activity[]
+  /**
+   * Viajeros del viaje. Con ellos, un día en que el grupo se separa se evalúa
+   * recorrido a recorrido (src/lib/groups.ts): dos cosas a la misma hora solo
+   * se solapan si alguien va a las dos.
+   */
+  travelerIds?: readonly string[]
   arrivalsFor: (dayId: string) => Activity[]
   dateByDayId: Map<string, string>
   zones: DayZones
@@ -302,6 +309,8 @@ export interface DayDrift {
   minutes: number
   /** Hora a la que se acaba el día de verdad ("13:13"). */
   projectedEnd: string | null
+  /** Si el día se separa: de quién es este retraso (el grupo que más se alarga). */
+  travelerIds?: string[]
 }
 
 export interface TripConflicts {
@@ -321,17 +330,34 @@ export function detectTripConflicts(input: TripConflictInput): TripConflicts {
     // Un viaje ya vivido no puede convertirse en un muro rojo.
     if (day.date < input.today) continue
 
-    const { conflicts, driftMinutes, projectedEnd } = detectDayConflicts({
-      day,
-      items: input.itemsFor(day.id),
-      arrivals: input.arrivalsFor(day.id),
-      dateByDayId: input.dateByDayId,
-      zones: input.zones,
-      legs: input.legs,
-      bookedIds: input.bookedIds,
-    })
-
-    if (driftMinutes > 0) driftByDay.set(day.id, { minutes: driftMinutes, projectedEnd })
+    // Un recorrido por cada grupo que hace el día distinto. Sin separaciones
+    // es uno solo y esto es exactamente lo de siempre.
+    const paths = pathsForDay(input.itemsFor(day.id), input.travelerIds ?? [], a => a.traveler_ids)
+    const conflicts: Conflict[] = []
+    const seen = new Set<string>()
+    for (const path of paths) {
+      const r = detectDayConflicts({
+        day,
+        items: path.items,
+        arrivals: input.arrivalsFor(day.id),
+        dateByDayId: input.dateByDayId,
+        zones: input.zones,
+        legs: input.legs,
+        bookedIds: input.bookedIds,
+      })
+      // Lo que pasa en el tramo común sale en todos los recorridos: una vez basta.
+      for (const c of r.conflicts) {
+        const key = `${c.kind}|${c.activityIds.join(',')}|${c.pairKeys.join(',')}`
+        if (!seen.has(key)) { seen.add(key); conflicts.push(c) }
+      }
+      // Del retraso se cuenta el del grupo que peor va.
+      if (r.driftMinutes > (driftByDay.get(day.id)?.minutes ?? 0)) {
+        driftByDay.set(day.id, {
+          minutes: r.driftMinutes, projectedEnd: r.projectedEnd,
+          ...(paths.length > 1 ? { travelerIds: path.travelerIds } : {}),
+        })
+      }
+    }
     if (conflicts.length === 0) continue
 
     byDay.set(day.id, conflicts)

@@ -6,6 +6,7 @@ import {
   chooseMode, entryPoint, exitPoint, haversineKm, pairKey,
   type GeoPoint, type TravelLeg, type TravelMode,
 } from '@/lib/travelTime'
+import { isForEveryone, legPairsForDay, participantsOf } from '@/lib/groups'
 
 export interface PendingLeg {
   fromId: string
@@ -15,27 +16,33 @@ export interface PendingLeg {
   destination: GeoPoint
 }
 
-// Tramos entre paradas consecutivas de un día con coordenadas válidas, con
-// el modo ya decidido (línea recta, sin llamar a la API todavía).
-export function legsForDay(items: Activity[]): PendingLeg[] {
+// Tramos de un día entre paradas con coordenadas válidas, con el modo ya
+// decidido (línea recta, sin llamar a la API todavía).
+//
+// «Tramo» es cada par de paradas que ALGUIEN hace seguidas (src/lib/groups.ts):
+// sin separaciones son las consecutivas de la lista; cuando el grupo se parte,
+// sale uno hacia cada rama. `travelerIds` son los viajeros del viaje.
+export function legsForDay(items: Activity[], travelerIds: readonly string[] = []): PendingLeg[] {
   const legs: PendingLeg[] = []
-  for (let i = 0; i < items.length - 1; i++) {
-    const origin = exitPoint(items[i])
-    const destination = entryPoint(items[i + 1])
+  for (const [from, to] of legPairsForDay(items, travelerIds, a => a.traveler_ids)) {
+    const origin = exitPoint(from)
+    const destination = entryPoint(to)
     if (!origin || !destination) continue
     const mode = chooseMode(haversineKm(origin, destination))
     if (!mode) continue
-    legs.push({ fromId: items[i].id, toId: items[i + 1].id, mode, origin, destination })
+    legs.push({ fromId: from.id, toId: to.id, mode, origin, destination })
   }
   return legs
 }
 
 // Cambia si cambia el orden del día o las coordenadas de alguna parada
 // (fuerza recalcular solo ese día tras un drag&drop).
-function daySignature(items: Activity[]): string {
+function daySignature(items: Activity[], travelerIds: readonly string[]): string {
   return items.map(a => {
     const p = exitPoint(a) ?? entryPoint(a)
-    return `${a.id}:${p ? `${p.lat.toFixed(5)},${p.lng.toFixed(5)}` : '-'}`
+    // Quién va también cuenta: cambiarlo cambia qué paradas son consecutivas.
+    const who = isForEveryone(a.traveler_ids, travelerIds) ? '' : `@${participantsOf(a.traveler_ids, travelerIds).join('+')}`
+    return `${a.id}:${p ? `${p.lat.toFixed(5)},${p.lng.toFixed(5)}` : '-'}${who}`
   }).join('|')
 }
 
@@ -57,6 +64,8 @@ interface UseTripTravelTimesParams {
   days: ItineraryDay[] | undefined
   combinedItemsFor: (dayId: string) => Activity[]
   collapsedDays: Set<string>
+  /** Viajeros del viaje, para saber qué paradas hace seguidas cada uno. */
+  travelerIds?: readonly string[]
 }
 
 // Tiempos de viaje andando/en coche entre paradas consecutivas de cada día
@@ -68,13 +77,13 @@ interface UseTripTravelTimesParams {
 // daba por calculado para siempre y ese trayecto no volvía a salir.
 const RETRY_MISSING_MS = 1000 * 60 * 10
 
-export function useTripTravelTimes({ days, combinedItemsFor, collapsedDays }: UseTripTravelTimesParams) {
+export function useTripTravelTimes({ days, combinedItemsFor, collapsedDays, travelerIds = [] }: UseTripTravelTimesParams) {
   const qc = useQueryClient()
   const results = useQueries({
     queries: (days ?? []).map(day => {
       const items = combinedItemsFor(day.id)
-      const legs = legsForDay(items)
-      const signature = daySignature(items)
+      const legs = legsForDay(items, travelerIds)
+      const signature = daySignature(items, travelerIds)
       const queryKey = ['travelTimes', day.id, signature] as const
       const missingIn = (data: Record<string, TravelLeg> | undefined) =>
         legs.filter(l => !data?.[pairKey(l.fromId, l.toId)])

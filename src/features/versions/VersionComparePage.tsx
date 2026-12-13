@@ -8,6 +8,7 @@ import {
 } from '@/design'
 import { cn } from '@/lib/utils'
 import { useTrip } from '@/lib/queries/trips'
+import { useTravelers } from '@/lib/queries/travelers'
 import { useActivities, useItineraryDays } from '@/lib/queries/itinerary'
 import { useItineraryVersions, useRestoreVersion } from '@/lib/queries/versions'
 import { useTransitRoutes } from '@/lib/queries/transitRoutes'
@@ -37,6 +38,8 @@ export function VersionComparePage() {
   const { data: days } = useItineraryDays(tripId)
   const { data: activities } = useActivities(tripId)
   const { data: versions } = useItineraryVersions(tripId)
+  const { data: travelers } = useTravelers(tripId)
+  const travelerIds = useMemo(() => (travelers ?? []).map(t => t.id), [travelers])
   const { data: liveTransit } = useTransitRoutes(tripId)
   const { data: role } = useTripRole(tripId)
   const canEdit = canEditRole(role)
@@ -65,9 +68,9 @@ export function VersionComparePage() {
 
   const view = useMemo(() => {
     if (!A || !B) return null
-    const diff = diffItineraries(A.snap, B.snap, dates, A.transit, B.transit)
+    const diff = diffItineraries(A.snap, B.snap, dates, A.transit, B.transit, travelerIds)
     return { diff, totals: totalsOf(diff), mA: versionMetrics(A.snap, dates), mB: versionMetrics(B.snap, dates) }
-  }, [A, B, dates])
+  }, [A, B, dates, travelerIds])
 
   const page = { width: 'wide', title: 'Comparar versiones', back: { to: planUrl, label: 'Plan' } } as const
 
@@ -109,7 +112,7 @@ export function VersionComparePage() {
   const same = A.id === B.id
   const chosen = view.diff.filter(d => !onlyChanged || d.changes > 0)
   const dayByDate = new Map(days.map(d => [d.date, d]))
-  const confirmTotals = confirm && totalsOf(diffItineraries(options[0].snap, confirm.snap, dates, options[0].transit, confirm.transit))
+  const confirmTotals = confirm && totalsOf(diffItineraries(options[0].snap, confirm.snap, dates, options[0].transit, confirm.transit, travelerIds))
 
   return (
     <Page {...page} subtitle="A es la referencia y B la que estás valorando. Los cambios se cuentan de A a B.">

@@ -212,6 +212,8 @@ export type Database = {
           origin_tz: string | null
           destination_tz: string | null
           fixed_time: boolean
+          // Viajeros que van (067). Vacío = todo el grupo. Ver src/lib/groups.ts.
+          traveler_ids: string[]
           created_at: string
         }
         Insert: {
@@ -243,6 +245,7 @@ export type Database = {
           origin_tz?: string | null
           destination_tz?: string | null
           fixed_time?: boolean
+          traveler_ids?: string[]
           done?: boolean
           created_at?: string
         }
@@ -275,6 +278,7 @@ export type Database = {
           origin_tz?: string | null
           destination_tz?: string | null
           fixed_time?: boolean
+          traveler_ids?: string[]
           done?: boolean
           created_at?: string
         }
