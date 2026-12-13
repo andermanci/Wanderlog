@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, Coffee, GitFork, GitMerge, Plus } from 'lucide-react'
+import { ChevronDown, GitFork, GitMerge, Plus, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { groupLabel, type Branch } from '@/lib/groups'
 import type { Traveler } from '@/types/database'
 import { TimelineGap } from './ActivityCard'
-import { TIMELINE } from './timeline'
+import { TIMELINE_GRID } from './timeline'
 import { WhoDots } from './Who'
+import { travelerTone } from './whoTone'
 
 interface SplitBlockProps<T> {
   branches: Branch<T>[]
@@ -30,100 +31,118 @@ interface SplitBlockProps<T> {
   addHref?: (travelerIds: string[]) => string
 }
 
+// El raíl del día, repintado del color del grupo mientras dura su rama. Va en
+// el mismo sitio que el raíl gris (las variables --tl-* las hereda del día).
+const BRANCH_RAIL = 'relative before:absolute before:inset-y-0 before:left-[calc(var(--tl-time)+var(--tl-rail)/2-1px)] before:w-[3px] before:rounded-full before:bg-tone'
+
+/** Hito sobre el raíl: «Nos separamos» / «Nos juntamos». */
+function Marker({ icon: Icon, children, iconClass }: { icon: LucideIcon; children: ReactNode; iconClass?: string }) {
+  return (
+    <div className={cn(TIMELINE_GRID, 'items-center py-2')}>
+      <span />
+      <span className="flex justify-center">
+        <span className="grid size-7 place-items-center rounded-full border border-border-strong bg-background text-muted-foreground ring-4 ring-background">
+          <Icon className={cn('size-3.5', iconClass)} aria-hidden="true" />
+        </span>
+      </span>
+      <p className="eyebrow min-w-0">{children}</p>
+    </div>
+  )
+}
+
+/** Cabecera de una rama: un nodo del color del grupo sobre el raíl y, al lado, quiénes son. */
+function BranchHeader({ ids, travelers, label, children }: { ids: string[]; travelers: Traveler[]; label: string; children?: ReactNode }) {
+  return (
+    <div className={cn(TIMELINE_GRID, 'items-center pb-1 pt-2')}>
+      <span />
+      <span className="flex justify-center">
+        <span className="block size-3.5 rounded-full bg-tone ring-4 ring-background" />
+      </span>
+      <div className="flex min-w-0 items-center gap-2">
+        <h3 className="inline-flex h-8 min-w-0 items-center gap-2 rounded-full bg-tone-soft pl-1.5 pr-3 text-sm font-semibold">
+          <WhoDots ids={ids} travelers={travelers} size="xs" />
+          <span className="truncate">{label}</span>
+        </h3>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 /**
- * Un rato en que el grupo va separado: una mini línea de tiempo por grupo, una
- * debajo de otra, entre «Nos separamos» y «Nos juntamos».
+ * Un rato en que el grupo va separado. Sigue en la MISMA línea de tiempo del
+ * día y al mismo ancho: entre «Nos separamos» y «Nos juntamos» van las ramas
+ * una tras otra, cada una con su cabecera y el raíl de su color.
  */
 export function SplitBlock<T>({
   branches, free, travelers, before, after, idOf, titleOf, timeOf, renderCard, connector, viewAs, addHref,
 }: SplitBlockProps<T>) {
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const meet = after ? timeOf(after) : null
+  const addLink = (ids: string[], text: string) => addHref && (
+    <TimelineGap>
+      <Link to={addHref(ids)} className="-ml-2 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground">
+        <Plus className="size-4" aria-hidden="true" /> {text}
+      </Link>
+    </TimelineGap>
+  )
   return (
-    <div className="my-2 rounded-3xl border border-dashed border-border-strong bg-sunken/60 px-2 py-3 md:px-3">
-      <p className="eyebrow flex items-center gap-1.5 px-2 pb-1">
-        <GitFork className="size-3.5 rotate-180" aria-hidden="true" /> Nos separamos
-      </p>
+    <>
+      <Marker icon={GitFork} iconClass="rotate-180">Nos separamos</Marker>
 
-      <div className="space-y-3">
-        {branches.map((b, i) => {
-          const label = groupLabel(b.travelerIds, travelers)
-          const mine = !viewAs || b.travelerIds.includes(viewAs)
-          const open = mine || expanded.has(i)
-          const first = b.items[0], last = b.items[b.items.length - 1]
-          return (
-            <section key={b.travelerIds.join('+')} aria-label={label} className={cn('rounded-2xl bg-background px-2 pb-2 pt-2.5 shadow-card md:px-3', !mine && 'opacity-80')}>
-              <header className="flex items-center gap-2 px-1">
-                <WhoDots ids={b.travelerIds} travelers={travelers} />
-                <h3 className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold">{label}</h3>
-                {!mine && (
-                  <button
-                    type="button" aria-expanded={open}
-                    onClick={() => setExpanded(prev => { const n = new Set(prev); if (n.has(i)) n.delete(i); else n.add(i); return n })}
-                    className="flex h-8 items-center gap-1 rounded-full px-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  >
-                    {open ? 'Plegar' : 'Ver'} <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} aria-hidden="true" />
-                  </button>
-                )}
-              </header>
-              {open ? (
-                <div className={cn(TIMELINE, 'mt-1')}>
-                  {before && connector(before, first, `Desde ${titleOf(before) ?? 'la parada anterior'}`)}
-                  {b.items.flatMap((it, k) => {
-                    const next = b.items[k + 1]
-                    return next
-                      ? [<div key={idOf(it)}>{renderCard(it)}</div>, <div key={`c-${idOf(it)}`}>{connector(it, next)}</div>]
-                      : [<div key={idOf(it)}>{renderCard(it)}</div>]
-                  })}
-                  {after && connector(last, after, `Hasta ${titleOf(after) ?? 'el punto de encuentro'}`)}
-                  {addHref && (
-                    <TimelineGap>
-                      <Link to={addHref(b.travelerIds)} className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground">
-                        <Plus className="size-4" aria-hidden="true" /> Añadir para {label}
-                      </Link>
-                    </TimelineGap>
-                  )}
-                </div>
-              ) : (
-                // La otra rama, en una línea: qué hacen mientras tanto.
-                <p className="mt-1 px-1 text-sm text-muted-foreground">
-                  Mientras tanto: {b.items.map(it => titleOf(it)).filter(Boolean).join(' · ')}
-                </p>
+      {branches.map((b, i) => {
+        const label = groupLabel(b.travelerIds, travelers)
+        const mine = !viewAs || b.travelerIds.includes(viewAs)
+        const open = mine || expanded.has(i)
+        const first = b.items[0], last = b.items[b.items.length - 1]
+        return (
+          <section key={b.travelerIds.join('+')} aria-label={label} data-tone={travelerTone(travelers, b.travelerIds[0])} className={cn(BRANCH_RAIL, 'pb-2', !mine && !open && 'before:opacity-40')}>
+            <BranchHeader ids={b.travelerIds} travelers={travelers} label={label}>
+              {!mine && (
+                <button
+                  type="button" aria-expanded={open}
+                  onClick={() => setExpanded(prev => { const n = new Set(prev); if (n.has(i)) n.delete(i); else n.add(i); return n })}
+                  className="flex h-8 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                >
+                  {open ? 'Plegar' : 'Ver'} <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+                </button>
               )}
-            </section>
-          )
-        })}
-
-        {free.length > 0 && (
-          <section aria-label={`${groupLabel(free, travelers)}: tiempo libre`} className="rounded-2xl bg-background px-2 pb-2 pt-2.5 shadow-card md:px-3">
-            <header className="flex items-center gap-2 px-1">
-              <WhoDots ids={free} travelers={travelers} />
-              <h3 className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold">{groupLabel(free, travelers)}</h3>
-            </header>
-            <p className="mt-1 flex items-center gap-1.5 px-1 text-sm text-muted-foreground">
-              <Coffee className="size-4 shrink-0" aria-hidden="true" /> Tiempo libre: todavía no hay nada planeado para este rato.
-            </p>
-            {(before && after) || addHref ? (
-              <div className={cn(TIMELINE, 'mt-1 before:hidden')}>
-                {before && after && connector(before, after, `Directos a ${titleOf(after) ?? 'el punto de encuentro'}`)}
-                {addHref && (
-                  <TimelineGap>
-                    <Link to={addHref(free)} className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground">
-                      <Plus className="size-4" aria-hidden="true" /> Añadir un plan para {groupLabel(free, travelers)}
-                    </Link>
-                  </TimelineGap>
-                )}
-              </div>
-            ) : null}
+            </BranchHeader>
+            {open ? (
+              // Cada fila restablece su tono (la tarjeta lleva el de su tipo); el raíl conserva el del grupo.
+              <>
+                {before && connector(before, first, `Desde ${titleOf(before) ?? 'la parada anterior'}`)}
+                {b.items.flatMap((it, k) => {
+                  const next = b.items[k + 1]
+                  return next
+                    ? [<div key={idOf(it)}>{renderCard(it)}</div>, <div key={`c-${idOf(it)}`}>{connector(it, next)}</div>]
+                    : [<div key={idOf(it)}>{renderCard(it)}</div>]
+                })}
+                {after && connector(last, after, `Hasta ${titleOf(after) ?? 'el punto de encuentro'}`)}
+                {addLink(b.travelerIds, `Añadir para ${label}`)}
+              </>
+            ) : (
+              // La otra rama, en una línea: qué hacen mientras tanto.
+              <TimelineGap>
+                <p className="text-sm text-muted-foreground">Mientras tanto: {b.items.map(it => titleOf(it)).filter(Boolean).join(' · ')}</p>
+              </TimelineGap>
+            )}
           </section>
-        )}
-      </div>
+        )
+      })}
 
-      {after && (
-        <p className="eyebrow flex items-center gap-1.5 px-2 pt-3">
-          <GitMerge className="size-3.5" aria-hidden="true" /> Nos juntamos{meet ? ` · ${meet}` : ''} en {titleOf(after)}
-        </p>
+      {free.length > 0 && (
+        <section aria-label={`${groupLabel(free, travelers)}: tiempo libre`} data-tone={travelerTone(travelers, free[0])} className={cn(BRANCH_RAIL, 'pb-2 before:opacity-40')}>
+          <BranchHeader ids={free} travelers={travelers} label={groupLabel(free, travelers)} />
+          <TimelineGap>
+            <p className="text-sm text-muted-foreground">Tiempo libre: todavía no hay nada planeado para este rato.</p>
+          </TimelineGap>
+          {before && after && connector(before, after, `Directos a ${titleOf(after) ?? 'el punto de encuentro'}`)}
+          {addLink(free, `Añadir un plan para ${groupLabel(free, travelers)}`)}
+        </section>
       )}
-    </div>
+
+      {after && <Marker icon={GitMerge}>Nos juntamos{meet ? ` · ${meet}` : ''} en {titleOf(after)}</Marker>}
+    </>
   )
 }

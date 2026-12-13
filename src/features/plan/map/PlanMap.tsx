@@ -8,6 +8,7 @@ import {
 import { toast } from 'sonner'
 import {
   ActivityIcon, Badge, Button, Chip, Confirm, IconButton, Input, Menu, PlaceIcon, Segmented, SwitchRow, useIsMobile,
+ 
 } from '@/design'
 import { DirectionsPanel } from '@/features/common/Directions'
 import { useDeleteFavoritePlace, useFavoritePlaces } from '@/lib/queries/places'
@@ -33,7 +34,8 @@ import { FavoritePin, MyLocationDot, ResultPin, StopPin } from './pins'
 import { DayStrip, type DayStop } from './DayStrip'
 import { useTravelers } from '@/lib/queries/travelers'
 import { participantsOf, pathsForDay } from '@/lib/groups'
-import { BaseMap, MapMarker, RouteLine, fitPoints, goTo, useToneHex, type WMap } from '@/features/maps'
+import { travelerTone } from '../whoTone'
+import { BaseMap, MapMarker, RouteLine, fitPoints, goTo, toneHex, useToneHex, type WMap } from '@/features/maps'
 import { useMapSearch } from './useMapSearch'
 import { useRouteLayer } from './useRouteLayer'
 import type { MapSelection, PlaceResult, TravelMode } from './types'
@@ -72,10 +74,7 @@ function LiveMap({ tripId }: { tripId: string }) {
   const deleteFavorite = useDeleteFavoritePlace()
   const routeColor = useToneHex('primary')
   // Con el grupo separado, un color por recorrido; y uno apagado para el que no es el tuyo.
-  const infoColor = useToneHex('info')
-  const placeColor = useToneHex('place')
   const mutedColor = useToneHex('neutral')
-  const pathColors = [routeColor, infoColor, placeColor]
 
   const hoveredActivityId = usePlanStore(s => s.hoveredActivityId)
   const setHoveredActivity = usePlanStore(s => s.setHoveredActivity)
@@ -120,6 +119,11 @@ function LiveMap({ tripId }: { tripId: string }) {
   const dayPaths = useMemo(
     () => pathsForDay(visiblePoints, dayView ? travelerIds : [], p => activityById.get(p.activityId)?.traveler_ids),
     [visiblePoints, dayView, travelerIds, activityById],
+  )
+  // Cada recorrido, del color de su grupo: el mismo que lleva su raíl en la lista del día.
+  const pathColors = useMemo(
+    () => dayPaths.map(p => (p.travelerIds[0] ? toneHex(travelerTone(travelers ?? [], p.travelerIds[0])) : routeColor)),
+    [dayPaths, travelers, routeColor],
   )
   const collections = useMemo(() => collectionsOf(favorites), [favorites])
   const categories = useMemo(() => {
@@ -345,7 +349,7 @@ function LiveMap({ tripId }: { tripId: string }) {
           return (
             <RouteLine
               key={`orden-${dayPaths.length}-${i}`} id={`orden-del-dia-${i}`} dashed width={3}
-              color={dayPaths.length === 1 || (viewAs && mine) ? routeColor : !viewAs ? pathColors[i % pathColors.length] : mutedColor}
+              color={dayPaths.length === 1 ? routeColor : mine ? pathColors[i] ?? routeColor : mutedColor}
               opacity={mine ? 1 : 0.55}
               points={path.items.map(p => ({ lat: p.lat!, lng: p.lng! }))}
             />

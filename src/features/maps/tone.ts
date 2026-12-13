@@ -14,6 +14,9 @@ function toHex(color: string): string {
   return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`
 }
 
+/** El hexadecimal de un tono en este momento (sin seguir los cambios de tema). */
+export const toneHex = (tone: string): string => toHex(toneColor(tone))
+
 /**
  * Color real de un tono del sistema de diseño, para lo que no es DOM (la línea
  * del recorrido). Se recalcula si cambia el tema claro/oscuro.

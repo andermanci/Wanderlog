@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -228,19 +228,21 @@ export function DayCard({ tripId, day, index, plan, guides, weather, hasJournal,
                   </button>
                 ) : <p className="py-2 text-sm text-muted-foreground">Día libre: no hay nada planeado.</p>
               ) : (
-                <>
+                // UN solo raíl para todo el día: los ratos en que el grupo se separa van
+                // en la misma línea de tiempo y al mismo ancho, no en una caja aparte.
+                <div className={TIMELINE}>
                   {segments.map((seg, si) => {
                     const prev = segments[si - 1], next = segments[si + 1]
                     if (seg.kind === 'common') {
                       return (
-                        <div key={`seg-${si}`} className={TIMELINE}>
+                        <Fragment key={`seg-${si}`}>
                           {si === 0 && morningHotel && morningKey && legs.get(morningKey)
                             && connector(morningKey, morningHotel.title, titleOf(seg.items[0]), `Sales de ${morningHotel.title}`)}
                           {seg.items.flatMap((it, i) => {
                             const after = seg.items[i + 1]
                             return after ? [renderCard(it, true), connector(pairKey(it.id, after.id), titleOf(it), titleOf(after))] : [renderCard(it, true)]
                           })}
-                        </div>
+                        </Fragment>
                       )
                     }
                     // El grupo se separa: una rama por grupo. La parada común de antes
@@ -262,7 +264,7 @@ export function DayCard({ tripId, day, index, plan, guides, weather, hasJournal,
                       />
                     )
                   })}
-                </>
+                </div>
               )}
             </SortableContext>
           </Droppable>

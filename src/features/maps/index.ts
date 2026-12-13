@@ -3,4 +3,4 @@
 export { BaseMap, MapMarker, type LatLng, type WMap } from './BaseMap'
 export { RouteLine } from './RouteLine'
 export { fitPoints, goTo } from './mapUtils'
-export { useToneHex } from './tone'
+export { toneHex, useToneHex } from './tone'
