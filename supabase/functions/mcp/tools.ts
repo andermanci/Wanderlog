@@ -180,6 +180,10 @@ const PROPS_ACT = {
   },
 }
 
+// Lo que puede acompañar a una actividad sin ser un campo suyo, y los otros
+// nombres con los que se acepta «quién va».
+const EXTRA_ACT = ['id', 'activity_id', 'trip_id', 'ordenar', 'quien', 'traveler_ids', 'travelers']
+
 // «viajeros» por nombre → ids de los viajeros del viaje. Vacío = todo el grupo.
 async function idsDeViajeros(c: Ctx, tripId: string, nombres: unknown): Promise<string[]> {
   if (!Array.isArray(nombres)) err('«viajeros» tiene que ser una lista de nombres.')
@@ -187,7 +191,8 @@ async function idsDeViajeros(c: Ctx, tripId: string, nombres: unknown): Promise<
   const viajeros = await q(c.db.from('travelers').select('id, name').eq('trip_id', tripId)) as { id: string; name: string }[]
   const norm = (s: string) => s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const ids = (nombres as unknown[]).map(n => {
-    const v = viajeros.find(x => norm(x.name) === norm(String(n)))
+    // Se acepta el nombre o, si llega, el id del viajero.
+    const v = viajeros.find(x => x.id === n || norm(x.name) === norm(String(n)))
     return v?.id ?? err(`No hay ningún viajero llamado «${n}» en este viaje. Viajeros: ${viajeros.map(x => x.name).join(', ') || 'ninguno (se añaden con guardar_filas, tipo viajeros)'}.`)
   })
   // Marcarlos a todos es lo mismo que no marcar a nadie.
@@ -197,7 +202,13 @@ async function idsDeViajeros(c: Ctx, tripId: string, nombres: unknown): Promise<
 // Campos de una actividad a partir de lo que manda Claude (sin día ni orden).
 async function camposActividad(c: Ctx, a: Fila, tripId: string, yaTieneFoto: boolean): Promise<Fila> {
   const row = elegir(a, COLS_ACT)
-  if (a.viajeros !== undefined) row.traveler_ids = await idsDeViajeros(c, tripId, a.viajeros)
+  // Un campo que no existe NO se ignora en silencio: quien llama creería que se
+  // ha guardado. (Pasó con «quién va» cuando el cliente tenía la lista de campos vieja.)
+  const raros = Object.keys(a).filter(k => !(k in PROPS_ACT) && !EXTRA_ACT.includes(k))
+  if (raros.length) err(`Campos que no existen: ${raros.join(', ')}. Los válidos son: ${Object.keys(PROPS_ACT).join(', ')}.`)
+  // «viajeros» es el nombre oficial; se admiten los otros con los que puede llegar.
+  const quienes = a.viajeros ?? a.quien ?? a.traveler_ids ?? a.travelers
+  if (quienes !== undefined) row.traveler_ids = await idsDeViajeros(c, tripId, quienes)
   if (row.type !== undefined && !TIPOS_ACT.includes(String(row.type))) err(`Tipo no válido: «${row.type}».`)
   const st = hora(a.start_time), et = hora(a.end_time)
   if (st !== undefined) row.start_time = st
@@ -669,7 +680,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'editar_actividad', title: 'Editar una actividad', annotations: ESCRIBE,
-    description: 'Cambia una actividad: cualquier campo, o «fecha» para moverla de día. Solo cambia lo que indiques. Si cambia de día o de hora, el día se reordena por hora (ordenar: false para evitarlo). Pon un campo a null para vaciarlo.',
+    description: 'Cambia una actividad: cualquier campo, «fecha» para moverla de día, o «viajeros» para decir quién va cuando el grupo se separa. Solo cambia lo que indiques. Si cambia de día o de hora, el día se reordena por hora (ordenar: false para evitarlo). Pon un campo a null para vaciarlo.',
     inputSchema: obj({ activity_id: { type: 'string' }, ordenar: { type: 'boolean' }, ...PROPS_ACT }, ['activity_id']),
     run: async (a, c) => {
       const actId = str(a, 'activity_id')
