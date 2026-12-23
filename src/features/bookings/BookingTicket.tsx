@@ -45,8 +45,7 @@ export function BookingTicket({
     <Menu
       label={`Más opciones de ${b.title}`} triggerSize="sm"
       items={[
-        // Con permiso de solo ver no se pueden guardar documentos.
-        done && canEdit && { label: 'Guardar el billete', icon: Wallet, onSelect: () => navigate(`/trips/${tripId}/documents?nuevo=1`) },
+        done && { label: 'Guardar el billete', icon: Wallet, onSelect: () => navigate(`/trips/${tripId}/documents?nuevo=1`) },
         done && { label: 'Aún no está reservada', icon: Undo2, onSelect: () => onDone(false) },
         canEdit && { label: 'Editar', icon: Pencil, onSelect: onEdit },
         canEdit && { label: 'Borrar', icon: Trash2, danger: true, separated: true, onSelect: onDelete },

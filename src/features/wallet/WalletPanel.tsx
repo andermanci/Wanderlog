@@ -27,6 +27,8 @@ interface WalletPanelProps {
   open: boolean
   view: WalletView
   canEdit: boolean
+  /** ¿Puede editar o borrar este documento? */
+  canManageDoc: (doc: Document) => boolean
   documents: Document[]
   attachments: ActivityAttachment[]
   activities: Activity[]
@@ -45,7 +47,7 @@ const Gone = () => (
 // Un único panel para toda la cartera: elegir qué añadir, los formularios, el
 // detalle y la importación. Cambia de contenido sin cerrarse; nunca se anida.
 export function WalletPanel({
-  tripId, open, view, canEdit, documents, attachments, activities, travelers,
+  tripId, open, view, canEdit, canManageDoc, documents, attachments, activities, travelers,
   onView, onClose, onOpenFile, onDeleteDoc, onDeleteAttachment,
 }: WalletPanelProps) {
   const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null)
@@ -91,6 +93,7 @@ export function WalletPanel({
           tripId={tripId}
           doc={doc}
           category={view.category}
+          ticketOnly={!canEdit}
           onSaved={doc ? done : onClose}
           onCancel={done}
         />
@@ -130,12 +133,13 @@ export function WalletPanel({
       if (!doc) { title = 'Reserva'; body = <Gone />; footer = false; break }
       title = doc.title
       description = DOCUMENT_LABELS[doc.category] ?? 'Documento'
-      footer = canEdit
+      footer = canManageDoc(doc)
       body = (
         <BookingDetail
           tripId={tripId}
           doc={doc}
           canEdit={canEdit}
+          canManage={canManageDoc(doc)}
           onEdit={() => onView({ kind: 'booking-form', docId: doc.id, from: view })}
           onDelete={() => onDeleteDoc(doc)}
           onOpenFile={onOpenFile}

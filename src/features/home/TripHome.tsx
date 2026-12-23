@@ -110,9 +110,10 @@ export function TripHome() {
       value: bookLeft === 0 ? 'Todo reservado' : bookLeft === 1 ? 'Falta 1 por hacer' : `Faltan ${bookLeft} por hacer`,
     }] : []),
     {
-      to: `/trips/${tripId}/documents`, icon: Wallet, label: 'Billetes y documentos', done: docCount > 0 && hasId,
+      to: `/trips/${tripId}/documents`, icon: Wallet, label: 'Billetes y documentos', done: docCount > 0 && (hasId || !canEdit),
       value: docCount > 0 ? `${docCount} ${docCount === 1 ? 'guardado' : 'guardados'}` : 'Aún no has guardado ninguno',
-      warn: !hasId ? 'Falta tu DNI o pasaporte' : undefined,
+      // Con permiso de solo ver no se guardan documentos personales.
+      warn: canEdit && !hasId ? 'Falta tu DNI o pasaporte' : undefined,
     },
     {
       to: `/trips/${tripId}/packing`, icon: Luggage, label: 'Equipaje', done: packingTotal > 0 && packingPct === 100,

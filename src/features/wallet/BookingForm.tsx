@@ -4,7 +4,7 @@ import { useForm, useWatch, type Resolver } from 'react-hook-form'
 import { ChevronDown } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Button, Card, Field, Input, Select, SwitchRow, Textarea } from '@/design'
+import { Button, Card, Field, Input, Notice, Select, SwitchRow, Textarea } from '@/design'
 import { useCreateDocument, useUpdateDocument, type NewDocument } from '@/lib/queries/documents'
 import { useSyncReservation } from '@/lib/queries/reservationSync'
 import { canShowInItinerary } from '@/lib/reservationLink'
@@ -69,12 +69,14 @@ interface BookingFormProps {
   doc?: Document
   /** Categoría de partida al crear. */
   category?: BookingCategory
+  /** Quien solo ve el viaje: billetes y reservas, sin seguros y sin tocar el plan. */
+  ticketOnly?: boolean
   onSaved: (doc: Document) => void
   onCancel: () => void
 }
 
 // Formulario de billetes, reservas y seguros. Los campos cambian con el tipo.
-export function BookingForm({ tripId, doc, category = 'other', onSaved, onCancel }: BookingFormProps) {
+export function BookingForm({ tripId, doc, category = 'other', ticketOnly = false, onSaved, onCancel }: BookingFormProps) {
   const formId = useId()
   const createDoc = useCreateDocument()
   const updateDoc = useUpdateDocument()
@@ -136,8 +138,8 @@ export function BookingForm({ tripId, doc, category = 'other', onSaved, onCancel
         : await createDoc.mutateAsync(payload)
       // «Mostrar en el plan» no es una columna: gobierna la parada espejo del
       // itinerario. Solo las categorías con fecha (nunca los seguros).
-      const show = canShowInItinerary(values.category) && !!values.show_in_itinerary
-      if (show || saved.activity_id) {
+      const show = !ticketOnly && canShowInItinerary(values.category) && !!values.show_in_itinerary
+      if (!ticketOnly && (show || saved.activity_id)) {
         await syncReservation.mutateAsync({ doc: saved, showInItinerary: show })
       }
       onSaved(saved)
@@ -179,9 +181,14 @@ export function BookingForm({ tripId, doc, category = 'other', onSaved, onCancel
 
   return (
     <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      {ticketOnly && (
+        <Notice tone="info" title="Lo verá todo el que tenga acceso al viaje">
+          También quien lo ha preparado. No subas aquí el DNI ni el pasaporte.
+        </Notice>
+      )}
       <Field label="Tipo">
         <Select {...register('category')}>
-          {BOOKING_CATEGORIES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {BOOKING_CATEGORIES.filter(([k]) => !ticketOnly || k !== 'insurance').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
       </Field>
 
@@ -225,7 +232,7 @@ export function BookingForm({ tripId, doc, category = 'other', onSaved, onCancel
         </div>
       )}
 
-      {canShowInItinerary(cat) && (
+      {!ticketOnly && canShowInItinerary(cat) && (
         <Card sunken pad="sm">
           <SwitchRow
             label="Mostrar en el plan"

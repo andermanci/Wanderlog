@@ -4,10 +4,11 @@ import { AlertTriangle, CalendarPlus, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button, Notice, Page, Skeleton, Stack } from '@/design'
 import { useTripAttachments } from '@/lib/queries/attachments'
-import { useDocuments } from '@/lib/queries/documents'
+import { isOwnTicket, useDocuments } from '@/lib/queries/documents'
 import { useActivities, useItineraryDays } from '@/lib/queries/itinerary'
 import { canEditRole, useTripRole } from '@/lib/queries/sharing'
 import { useTravelers } from '@/lib/queries/travelers'
+import { useAuthStore } from '@/store/authStore'
 import { DOCUMENT_LABELS, isFileDoc } from '@/lib/utils'
 import type { Document } from '@/types/database'
 import { DeleteConfirm, type DeleteTarget } from './DeleteConfirm'
@@ -30,6 +31,9 @@ export function WalletPage() {
   const [params, setParams] = useSearchParams()
   const { data: role, isLoading: roleLoading } = useTripRole(tripId)
   const canEdit = canEditRole(role)
+  // Con permiso de solo ver no se toca el viaje, pero sí se guardan los billetes propios.
+  const canAddTicket = !!role
+  const userId = useAuthStore(s => s.user?.id)
   const { data: documents, isLoading } = useDocuments(tripId)
   const { data: travelers } = useTravelers(tripId)
   const { data: attachments } = useTripAttachments(tripId)
@@ -67,8 +71,9 @@ export function WalletPage() {
   useEffect(() => {
     if (!wantsNew || roleLoading) return
     if (canEdit) showPanel({ kind: 'add' })
+    else if (canAddTicket) showPanel({ kind: 'booking-form' })
     setParams(prev => { const next = new URLSearchParams(prev); next.delete('nuevo'); return next }, { replace: true })
-  }, [wantsNew, roleLoading, canEdit, showPanel, setParams])
+  }, [wantsNew, roleLoading, canEdit, canAddTicket, showPanel, setParams])
 
   // ?doc=<id> → abre ese documento (el detalle, o el visor si es personal).
   useEffect(() => {
@@ -112,6 +117,8 @@ export function WalletPage() {
           <Button onClick={() => panel.show({ kind: 'ics' })}><CalendarPlus /> Importar .ics</Button>
           <Button variant="primary" onClick={() => panel.show({ kind: 'add' })}><Plus /> Añadir</Button>
         </>
+      ) : canAddTicket ? (
+        <Button variant="primary" onClick={() => panel.show({ kind: 'booking-form' })}><Plus /> Guardar un billete</Button>
       ) : undefined}
     >
       {isLoading ? (
@@ -120,14 +127,13 @@ export function WalletPage() {
         </div>
       ) : (
         <Stack gap="lg">
-          {(withoutId.length > 0 || noIdAtAll) && (
+          {/* A quien no puede guardarlo no se le reclama. */}
+          {canEdit && (withoutId.length > 0 || noIdAtAll) && (
             <Notice
               tone="warning"
               icon={AlertTriangle}
               title="Falta DNI o pasaporte"
-              action={canEdit
-                ? <Button variant="outline" size="sm" onClick={() => panel.show({ kind: 'personal-form', travelerId: withoutId[0]?.id })}>Añadir</Button>
-                : undefined}
+              action={<Button variant="outline" size="sm" onClick={() => panel.show({ kind: 'personal-form', travelerId: withoutId[0]?.id })}>Añadir</Button>}
             >
               {withoutId.length > 0
                 ? `Aún no está guardado el de ${joinNames(withoutId.map(t => t.name))}.`
@@ -138,7 +144,8 @@ export function WalletPage() {
           <TicketsSection
             items={tickets}
             now={now}
-            canEdit={canEdit}
+            canAdd={canAddTicket}
+            canImport={canEdit}
             onOpen={openTicket}
             onAdd={() => panel.show({ kind: 'booking-form' })}
             onImport={() => panel.show({ kind: 'ics' })}
@@ -181,6 +188,7 @@ export function WalletPage() {
           open={panel.open}
           view={panel.value}
           canEdit={canEdit}
+          canManageDoc={doc => canEdit || isOwnTicket(doc, userId)}
           documents={docs}
           attachments={attachments ?? []}
           activities={activities ?? []}

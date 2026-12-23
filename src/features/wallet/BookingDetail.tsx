@@ -29,14 +29,17 @@ function Fact({ icon: Icon, label, children }: { icon: LucideIcon; label: string
 interface BookingDetailProps {
   tripId: string
   doc: Document
+  /** Editar el viaje: ponerla o quitarla del plan. */
   canEdit: boolean
+  /** Editar o borrar esta reserva. */
+  canManage: boolean
   onEdit: () => void
   onDelete: () => void
   onOpenFile: (file: FileRef) => void
 }
 
 // Detalle de un billete, una reserva o un seguro: el código, los archivos y todos sus datos.
-export function BookingDetail({ tripId, doc, canEdit, onEdit, onDelete, onOpenFile }: BookingDetailProps) {
+export function BookingDetail({ tripId, doc, canEdit, canManage, onEdit, onDelete, onOpenFile }: BookingDetailProps) {
   const openPass = useWalletPassStore(s => s.openPass)
   const sync = useSyncReservation(tripId)
   const pass = buildDocPass(doc)
@@ -146,7 +149,7 @@ export function BookingDetail({ tripId, doc, canEdit, onEdit, onDelete, onOpenFi
         </Card>
       )}
 
-      {canEdit && (
+      {canManage && (
         <PanelFooter>
           <Button variant="danger-ghost" onClick={onDelete}><Trash2 /> Eliminar</Button>
           <Button variant="secondary" onClick={onEdit}><Pencil /> Editar</Button>

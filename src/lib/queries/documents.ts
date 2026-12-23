@@ -8,6 +8,13 @@ export const docKeys = {
   all: (tripId: string) => ['documents', tripId] as const,
 }
 
+/**
+ * Quien solo ve el viaje gestiona los billetes que ha guardado él, mientras no
+ * estén en el plan. La regla de verdad está en la base de datos (070).
+ */
+export const isOwnTicket = (doc: Document, userId: string | undefined) =>
+  !!userId && doc.created_by === userId && !doc.activity_id && doc.category !== 'insurance'
+
 export function useDocuments(tripId: string) {
   return useQuery({
     queryKey: docKeys.all(tripId),
@@ -27,7 +34,7 @@ export function useDocuments(tripId: string) {
 // activity_id solo lo rellena la importación de .ics (que enlaza la reserva con
 // su actividad del itinerario); el formulario de a mano no lo pide.
 export type NewDocument =
-  Omit<Document, 'id' | 'created_at' | 'activity_id'>
+  Omit<Document, 'id' | 'created_at' | 'created_by' | 'activity_id'>
   & Partial<Pick<Document, 'activity_id'>>
 
 export function useCreateDocument() {

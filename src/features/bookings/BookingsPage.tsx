@@ -78,9 +78,7 @@ export function BookingsPage() {
                 <div>
                   <p className="title-page">Todo reservado</p>
                   <p className="text-[0.9375rem] text-muted-foreground">
-                    {canEdit
-                      ? <>Guarda los billetes en la <Link to={`/trips/${tripId}/documents`} className="text-accent-foreground underline underline-offset-2">cartera</Link> para tenerlos a mano.</>
-                      : 'Ya no queda nada pendiente. Guarda bien los correos de confirmación.'}
+                    Guarda los billetes en la <Link to={`/trips/${tripId}/documents`} className="text-accent-foreground underline underline-offset-2">cartera</Link> para tenerlos a mano.
                   </p>
                 </div>
               </div>

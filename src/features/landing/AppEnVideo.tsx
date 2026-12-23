@@ -86,7 +86,12 @@ export function AppEnVideo() {
                 <span className="lg:hidden">{p.corto}</span>
                 <span className="hidden font-serif text-2xl font-medium tracking-tight lg:block">{p.titulo}</span>
                 <span className="mt-1 hidden text-base font-normal leading-relaxed text-muted-foreground lg:block">{p.texto}</span>
-                {n === i && <span ref={barra} aria-hidden="true" style={{ transform: 'scaleX(0)' }} className="absolute inset-x-0 bottom-0 h-1 origin-left bg-primary" />}
+                {/* Por dónde va esta parte. `transition` une los avisos del vídeo, que llegan cuatro veces por segundo. */}
+                {n === i && (
+                  <span aria-hidden="true" className="mt-3 hidden h-0.5 overflow-hidden rounded-full bg-border lg:block">
+                    <span ref={barra} style={{ transform: 'scaleX(0)' }} className="block h-full origin-left rounded-full bg-primary transition-transform duration-300 ease-linear" />
+                  </span>
+                )}
               </button>
             ))}
           </div>

@@ -100,14 +100,15 @@ interface TicketsSectionProps {
   items: TicketItem[]
   /** «Ahora», fijado al abrir la pantalla, para decidir qué es hoy y qué ya pasó. */
   now: Date
-  canEdit: boolean
+  canAdd: boolean
+  canImport: boolean
   onOpen: (item: TicketItem) => void
   onAdd: () => void
   onImport: () => void
 }
 
 // «¿Dónde está el billete?»: lo primero de la pantalla.
-export function TicketsSection({ items, now, canEdit, onOpen, onAdd, onImport }: TicketsSectionProps) {
+export function TicketsSection({ items, now, canAdd, canImport, onOpen, onAdd, onImport }: TicketsSectionProps) {
   const [grouping, setGrouping] = useState<Grouping>('fecha')
   const groups = grouping === 'fecha' ? groupByDate(items, now) : groupByType(items)
 
@@ -129,14 +130,14 @@ export function TicketsSection({ items, now, canEdit, onOpen, onAdd, onImport }:
         <Empty
           icon={Ticket}
           title="Aún no hay billetes"
-          description={canEdit
+          description={canAdd
             ? 'Guarda aquí tus vuelos, hoteles y entradas. El día que toque, enseñas el código desde el móvil, también sin conexión.'
             : 'Aquí aparecerán los vuelos, hoteles y entradas del viaje cuando alguien los añada.'}
         >
-          {canEdit && (
+          {canAdd && (
             <>
               <Button variant="soft" onClick={onAdd}>Añadir un billete</Button>
-              <Button variant="ghost" onClick={onImport}>Importar .ics</Button>
+              {canImport && <Button variant="ghost" onClick={onImport}>Importar .ics</Button>}
             </>
           )}
         </Empty>

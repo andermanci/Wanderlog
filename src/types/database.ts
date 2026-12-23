@@ -308,6 +308,7 @@ export type Database = {
           traveler_id: string | null
           activity_id: string | null
           notes: string | null
+          created_by: string | null
           created_at: string
         }
         Insert: {
@@ -331,6 +332,7 @@ export type Database = {
           traveler_id?: string | null
           activity_id?: string | null
           notes?: string | null
+          created_by?: string | null
           created_at?: string
         }
         Update: {
@@ -354,6 +356,7 @@ export type Database = {
           traveler_id?: string | null
           activity_id?: string | null
           notes?: string | null
+          created_by?: string | null
           created_at?: string
         }
         Relationships: []
