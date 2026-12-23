@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cambios, juntar, limpiarPropuesta, limpiarMarcas, obligaARehacer, QUITAR, SIN_MARCAS, total } from '../../../../supabase/functions/_shared/propuesta'
 import { comprobar, mejorOrden, type Contexto, type Horario } from '../../../../supabase/functions/_shared/ruta'
-import { textoRespuesta } from '../../../../supabase/functions/_shared/encargo'
+import { textoMarcado, textoRespuesta } from '../../../../supabase/functions/_shared/encargo'
 
 // Nueva York, con el hotel en Midtown.
 const S = {
@@ -81,6 +81,11 @@ describe('marcar y responder', () => {
     ])
     expect(textoRespuesta('id', 2, p, m, 'crear')).toContain('Ahora sí, crea el viaje')
     expect(textoRespuesta('id', 2, p, SIN_MARCAS, 'crear')).toContain('Me parece bien todo')
+  })
+  it('Claude puede leer lo marcado sin que se haya respondido', () => {
+    const x = textoMarcado(p, limpiarMarcas({ notas: { 'paso-ruta': 'Más playa', b1: 'Con piscina' }, general: 'Un día libre' }))
+    for (const t of ['Sobre la ruta: Más playa', 'Alojamiento en Midtown, «H1»: Con piscina', 'En general: Un día libre', 'marcas_revisadas', 'No crees el viaje']) expect(x).toContain(t)
+    expect(textoMarcado(p, SIN_MARCAS)).toContain('todavía no ha marcado')
   })
   it('otra ruta u otras fechas obligan a rehacer', () => {
     expect(obligaARehacer(p, SIN_MARCAS)).toBe(false)

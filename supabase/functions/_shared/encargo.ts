@@ -92,6 +92,7 @@ Antes de terminar, recorre el viaje día a día con ojos críticos: ¿llego?, ¿
 ## Cómo guardarla
 - Ve guardando con guardar_propuesta por partes (primero rutas, fechas y alojamiento; luego unos cuantos días cada vez). Cada llamada te devuelve los fallos que encuentra: tiempos que no dan, rodeos, zonas repetidas, sitios cerrados, días vacíos o cuentas que no salen.
 - Corrige de verdad lo que te diga, cambiando el plan. Solo si algo está así a propósito, explícalo en «motivo_avisos», que voy a leer.
+- Elijo mirando fotos: pon en «fotos» las de Booking de cada hotel, tal como las devuelve el conector (sin fotos no puedo comparar), el place_id de cada visita y cada sitio para comer, y las coordenadas de cada parada de las rutas.
 - Acaba con «terminada: true». Escríbelo todo para que lo lea el cliente, tratándole de «vosotros» si son varios; las dudas internas van en «dudas».
 - «dinero» lleva las cuentas de la opción recomendada: vuelos, alojamiento, transporte, comidas, entradas e imprevistos, diciendo qué es precio real y qué estimación. No metas nuestra tarifa. Si no cabe, no recortes en silencio: dilo y propón de dónde quitar.
 - Cuando esté, dime en pocas líneas qué has decidido y por qué, qué es lo que más dudas te da, y que la mire en el panel. No crees el viaje hasta tener mi respuesta.`
@@ -118,6 +119,23 @@ const COMO_REHACER = `Todavía no crees el viaje. Rehaz la propuesta con lo que 
 - Si cambio de ruta o de fechas, es otro viaje: vuelve a buscar precios, horarios y qué cierra cada día, y organiza los días desde cero con el mismo cuidado (usa «empezar_de_cero»).
 - Lo que no menciono me parece bien: mantenlo si sigue teniendo sentido.
 - Pasa otra vez todas las comprobaciones, acaba con «terminada: true» y dime qué ha cambiado.`
+
+/** Lo que lleva marcado y escrito en el panel sin haber pulsado aún qué hacer. Es lo que lee Claude cuando le dicen en el chat «revisa lo que he cambiado». */
+export function textoMarcado(p: Propuesta, m: Marcas): string {
+  const c = cambios(p, m)
+  if (!c.length) return 'El usuario todavía no ha marcado ni escrito nada en el panel. No crees el viaje.'
+  return `LO QUE EL USUARIO HA CAMBIADO Y ESCRITO EN EL PANEL (se guarda solo; aún no ha pulsado qué hacer con ello):
+${c.map(l => `- ${l.replace(/\n+/g, ' ')}`).join('\n')}
+Con lo marcado, el viaje sale por unos ${miles(total(p, m))} €.
+
+Si te ha pedido en el chat que lo revises o que adaptes la propuesta, hazlo así, pasando «marcas_revisadas: true» en guardar_propuesta. Si no te lo ha pedido, espera: puede que siga eligiendo.
+${COMO_REHACER}
+- Cuéntale punto por punto qué has hecho con cada cosa que pide, y dile claro si alguna no se puede o no conviene.
+No crees el viaje: para eso tiene que elegir «Crear el viaje» en el repaso del panel.`
+}
+
+/** La frase para el chat. Lleva el id para que Claude no tenga que adivinar de qué viaje se habla. */
+export const fraseRevisar = (id: string) => `Revisa con ver_propuesta lo que he cambiado y escrito en el panel de la solicitud ${id}, y adapta la propuesta.`
 
 /** La respuesta a una propuesta. Va al portapapeles y también la lee Claude con ver_propuesta. */
 export function textoRespuesta(id: string, version: number, p: Propuesta, m: Marcas, accion: Accion, viaje: string | null = null): string {

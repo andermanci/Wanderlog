@@ -34,8 +34,9 @@ export function displayCover(url: string | null | undefined): string | null {
 // Copia la foto a nuestro Storage (una única petición a Google) y devuelve la
 // URL definitiva. El navegador no puede leer esos bytes (CORS), de ahí la
 // edge function.
-export async function rehostPlacePhoto(photoUri: string, userId: string, tripId: string): Promise<string> {
-  const path = `${userId}/${tripId}/covers/${Date.now()}-place`
+export const rehostPlacePhoto = (photoUri: string, userId: string, tripId: string) => copyPlacePhoto(photoUri, `${userId}/${tripId}/covers/${Date.now()}-place`)
+
+export async function copyPlacePhoto(photoUri: string, path: string): Promise<string> {
   const { data, error } = await supabase.functions.invoke('place-photo', {
     body: { photoUri, path },
   })

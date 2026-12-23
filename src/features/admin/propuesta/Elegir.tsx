@@ -1,100 +1,148 @@
 import { useId, useState } from 'react'
-import { ExternalLink, MessageSquare, RotateCcw, Users, X } from 'lucide-react'
+import { Check, ExternalLink, MessageSquare, RotateCcw, Users, X, type LucideIcon } from 'lucide-react'
 import { Badge, Button, Textarea } from '@/design'
 import { cn } from '@/lib/utils'
-import { elegida, QUITAR, type Eleccion, type Marcas, type Opcion } from '../../../../supabase/functions/_shared/propuesta'
+import { elegida, QUITAR, type Eleccion, type Opcion } from '../../../../supabase/functions/_shared/propuesta'
+import { sin, useEligiendo } from './contexto'
+import { poner, sitioDe } from './elecciones'
+import { Galeria } from './Foto'
 import { diferencia, euros } from './formato'
+import { useFoto, type Sitio } from './fotos'
 
-export type Marcar = (cambio: (m: Marcas) => Partial<Marcas>) => void
-const sin = (r: Record<string, string>, k: string) => Object.fromEntries(Object.entries(r).filter(([x]) => x !== k))
-
-/** Un comentario para Claude sobre una cosa concreta. Se abre al tocarlo o si ya hay algo escrito. */
-export function Nota({ id, de, rotulo, m, marcar, children }: { id: string; de: string; rotulo?: string; m: Marcas; marcar: Marcar; children?: React.ReactNode }) {
-  const [abierta, setAbierta] = useState(false)
-  const valor = m.notas[id] ?? ''
-  const ver = abierta || !!valor
-  return (
-    <div className="mt-2">
-      <div className="-ml-2 flex flex-wrap gap-1">
-        {!ver && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setAbierta(true)}><MessageSquare aria-hidden="true" />{rotulo ?? <>Comentar<span className="sr-only"> {de}</span></>}</Button>}
-        {children}
-      </div>
-      {ver && (
-        <Textarea
-          rows={2} maxLength={1000} autoFocus={abierta && !valor} aria-label={`Comentario sobre ${de}`} placeholder="Qué cambiarías, o qué tiene que mirar Claude"
-          value={valor} onChange={e => { const t = e.target.value; setAbierta(true); marcar(x => ({ notas: t ? { ...x.notas, [id]: t } : sin(x.notas, id) })) }}
-        />
-      )}
-    </div>
+/** Lo que se le pide a Claude sobre una cosa concreta. «abierta» deja el sitio a la vista; si no, se abre al tocarlo. */
+export function Nota({ id, de, rotulo, abierta: fija, ejemplo, children }: { id: string; de: string; rotulo?: string; abierta?: boolean; ejemplo?: string; children?: React.ReactNode }) {
+  const { m, marcar, cerrada } = useEligiendo()
+  const [tocada, setTocada] = useState(false), campo = useId()
+  const valor = m.notas[id] ?? '', ver = fija || tocada || !!valor
+  if (cerrada && !valor) return null
+  const texto = (
+    <Textarea
+      id={campo} rows={2} maxLength={1000} disabled={cerrada} autoFocus={tocada && !valor && !fija} aria-label={fija ? undefined : `Qué cambiar de ${de}`} placeholder={ejemplo ?? 'Escríbelo como te salga'}
+      value={valor} onChange={e => { const t = e.target.value; setTocada(true); marcar(x => ({ notas: t ? { ...x.notas, [id]: t } : sin(x.notas, id) })) }}
+    />
   )
-}
-
-/** Lo que se cuenta de una opción. */
-function Detalle({ o, base }: { o: Opcion; base: Opcion }) {
-  return (
-    <span className="block min-w-0 flex-1">
-      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="min-w-0 break-words font-medium">{o.titulo}</span>
-        {o.precio !== null && (
-          <span className="shrink-0 text-sm font-medium tabular-nums">
-            {euros(o.precio)}
-            {o !== base && base.precio !== null && o.precio !== base.precio && <span className="ml-1.5 font-normal text-muted-foreground">({diferencia(o.precio - base.precio)})</span>}
-          </span>
-        )}
-      </span>
-      {o.en_vez_de && <Badge tone="success" icon={Users} className="mt-1 h-auto max-w-full whitespace-normal py-0.5">Menos gente que en {o.en_vez_de}</Badge>}
-      {o.detalle && <span className="mt-0.5 block whitespace-pre-line break-words text-sm text-muted-foreground">{o.detalle}</span>}
-      {o.porque && <span className="mt-1 block break-words text-sm">{o.porque}</span>}
-      {o.gente && <span className="mt-1 flex gap-1.5 text-sm text-muted-foreground"><Users className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span className="min-w-0"><span className="sr-only">Gente: </span>{o.gente}</span></span>}
-    </span>
-  )
-}
-
-const Enlace = ({ o, className }: { o: Opcion; className?: string }) => o.enlace && (
-  <a href={o.enlace} target="_blank" rel="noreferrer" className={cn('inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-accent-foreground hover:underline', className)}>
-    <ExternalLink className="size-4" aria-hidden="true" />Ver<span className="sr-only"> {o.titulo}</span> en su web
-  </a>
-)
-
-/** Elegir entre las opciones de un hueco, quitarlo o comentarlo. Sin tocar nada vale la primera. */
-export function Elegir({ e, nombre, m, marcar, quitable }: { e: Eleccion; nombre: string; m: Marcas; marcar: Marcar; quitable?: boolean }) {
-  const grupo = useId()
-  const actual = elegida(e, m), base = e.opciones[0]
-  const poner = (id: string) => marcar(x => ({ elige: id === base.id ? sin(x.elige, e.id) : { ...x.elige, [e.id]: id } }))
-
-  if (!actual) {
+  if (fija) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="min-w-0 text-muted-foreground"><span className="sr-only">Quitado: </span><s>{base.titulo}</s></p>
-        <Button variant="outline" size="sm" onClick={() => poner(base.id)}><RotateCcw aria-hidden="true" />Recuperar</Button>
+      <div className="mt-6 rounded-2xl bg-primary-soft/60 p-4">
+        <label htmlFor={campo} className="mb-2 flex items-center gap-2 font-medium"><MessageSquare className="size-4.5 shrink-0 text-accent-foreground" aria-hidden="true" />{rotulo ?? '¿Cambiarías algo?'}<span className="sr-only"> Sobre {de}</span></label>
+        {texto}
+        {!cerrada && children && <div className="-mb-1 -ml-2 mt-2">{children}</div>}
       </div>
     )
   }
   return (
-    <div className="min-w-0">
-      {e.opciones.length === 1 ? <><Detalle o={base} base={base} /><Enlace o={base} /></> : (
-        <fieldset className="space-y-2">
-          <legend className="sr-only">Elige: {nombre}</legend>
-          {e.opciones.map(o => {
-            const activa = o === actual
-            return (
-              <div key={o.id} className={cn('rounded-xl border transition-colors', activa ? 'border-primary bg-primary-soft/40' : 'border-border hover:border-border-strong')}>
-                <label className="flex cursor-pointer gap-3 p-3 has-focus-visible:rounded-xl has-focus-visible:outline-2 has-focus-visible:outline-ring">
-                  <input type="radio" name={grupo} checked={activa} onChange={() => poner(o.id)} className="mt-0.5 size-5 shrink-0 accent-primary focus-visible:outline-none" />
-                  <span className="min-w-0 flex-1">
-                    {o === base && <span className="eyebrow mb-0.5 block">Recomendada</span>}
-                    <Detalle o={o} base={base} />
+    <div className="mt-2">
+      <div className="-ml-2 flex flex-wrap gap-1">
+        {!ver && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setTocada(true)}><MessageSquare aria-hidden="true" />{rotulo ?? <>Pedir un cambio<span className="sr-only"> en {de}</span></>}</Button>}
+        {!cerrada && children}
+      </div>
+      {ver && texto}
+    </div>
+  )
+}
+
+export function Gente({ o }: { o: Opcion }) {
+  return (
+    <>
+      {o.en_vez_de && <Badge tone="success" icon={Users} className="h-auto max-w-full whitespace-normal py-0.5">Menos gente que en {o.en_vez_de}</Badge>}
+      {o.gente && <p className="flex gap-1.5 text-sm text-muted-foreground"><Users className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span className="min-w-0"><span className="sr-only">Gente: </span>{o.gente}</span></p>}
+    </>
+  )
+}
+
+export const Enlace = ({ o, className }: { o: Opcion; className?: string }) => o.enlace && (
+  <a href={o.enlace} target="_blank" rel="noreferrer" className={cn('inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-accent-foreground hover:underline', className)}>
+    <ExternalLink className="size-4" aria-hidden="true" />Ver<span className="sr-only"> {o.titulo}</span> en su web
+  </a>
+)
+
+export const Marca = ({ activa, className }: { activa: boolean; className?: string }) => (
+  <span className={cn('grid size-8 place-items-center rounded-full border-2 transition-all', activa ? 'scale-100 border-primary bg-primary text-primary-foreground' : 'scale-90 border-white bg-black/25', className)} aria-hidden="true">{activa && <Check className="size-4.5" strokeWidth={3} />}</span>
+)
+
+/** Sin foto no se deja un hueco enorme: una franja, salvo al lado de otra tarjeta que sí la tenga. */
+function Cabecera({ o, sitio, icono, media }: { o: Opcion; sitio: Sitio; icono: LucideIcon; media: boolean }) {
+  const url = useFoto(o.fotos.length ? {} : sitio), hay = o.fotos.length > 0 || url !== null
+  return <Galeria fotos={o.fotos} sitio={sitio} icono={icono} nombre={o.titulo} className={cn('w-full', hay ? media ? 'h-44' : 'h-52 sm:h-60' : media ? 'h-16 [&_svg]:opacity-0 sm:h-44 sm:[&_svg]:opacity-60' : 'h-16 [&_svg]:opacity-0')} />
+}
+
+/** Una tarjeta por opción. Sin tocar nada, vale la primera. */
+export function Tarjetas({ e, nombre, hotelEn, icono, noches, billete }: {
+  e: Eleccion; nombre: string; hotelEn?: string; icono: LucideIcon; noches?: number
+  /** Vuelos y trenes: sin foto, como una tarjeta de embarque. */
+  billete?: boolean
+}) {
+  const { m, marcar, cerrada } = useEligiendo()
+  const grupo = useId(), actual = elegida(e, m), base = e.opciones[0], varias = e.opciones.length > 1
+  const precios = e.opciones.map(o => o.precio).filter((x): x is number => x !== null)
+  const barata = precios.length > 1 && precios.length === e.opciones.length ? Math.min(...precios) : null
+  return (
+    <fieldset disabled={cerrada} className={cn('grid min-w-0 gap-4', !billete && varias && 'sm:grid-cols-2')}>
+      <legend className="sr-only">Elige: {nombre}</legend>
+      {e.opciones.map((o, i) => {
+        const activa = o === actual
+        const Icono = icono
+        return (
+          <div key={o.id} className={cn(
+            'relative flex min-w-0 flex-col overflow-hidden rounded-2xl border-2 bg-card shadow-card transition-all duration-300',
+            activa ? 'border-primary shadow-raised' : 'border-transparent hover:-translate-y-0.5 hover:shadow-raised', !billete && varias && i === 0 && e.opciones.length % 2 === 1 && 'sm:col-span-2',
+          )}>
+            {!billete && <Cabecera o={o} sitio={sitioDe(o, hotelEn)} icono={icono} media={varias && !(i === 0 && e.opciones.length % 2 === 1)} />}
+            <label className={cn('flex flex-1 flex-col p-4 has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-ring', varias && !cerrada && 'cursor-pointer', billete && 'sm:flex-row sm:items-center sm:gap-5 sm:p-5')}>
+              {/* El label llega hasta la foto: tocarla también elige. */}
+              {varias && <span className="absolute inset-0" aria-hidden="true" />}
+              {varias && <input type="radio" name={grupo} checked={activa} onChange={() => marcar(poner(e, o.id))} className="sr-only" />}
+              <span className={cn('pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap gap-1.5', billete && 'static order-first mb-2 sm:hidden')}>
+                {varias && o === base && <Badge tone="primary" solid>Recomendada</Badge>}
+                {varias && o.precio !== null && o.precio === barata && <Badge tone="success" solid>La más barata</Badge>}
+              </span>
+              {varias && <Marca activa={activa} className={cn('absolute right-3 top-3 z-10', billete && !activa && 'border-border-strong bg-transparent')} />}
+              {billete && <span className="mb-3 hidden size-14 shrink-0 place-items-center rounded-full bg-primary-soft text-accent-foreground sm:mb-0 sm:grid"><Icono className="size-6" aria-hidden="true" /></span>}
+              <span className="block min-w-0 flex-1 space-y-1.5">
+                {billete && varias && (o === base || o.precio === barata) && <span className="hidden gap-1.5 sm:flex">{o === base && <Badge tone="primary">Recomendada</Badge>}{o.precio !== null && o.precio === barata && <Badge tone="success">La más barata</Badge>}</span>}
+                <span className={cn('block break-words font-serif text-xl font-medium leading-tight', billete && 'pr-10')}>{o.titulo}</span>
+                {o.porque && <span className="block break-words text-[0.9375rem]">{o.porque}</span>}
+                {o.detalle && <span className="block whitespace-pre-line break-words text-sm text-muted-foreground">{o.detalle}</span>}
+                <span className="block space-y-1.5"><Gente o={o} /></span>
+              </span>
+              {o.precio !== null && (
+                <span className={cn('mt-3 block tabular-nums', billete ? 'border-dashed border-border-strong sm:mt-6 sm:border-l-2 sm:pl-5 sm:text-right' : '')}>
+                  <span className="block font-serif text-2xl font-medium">{euros(o.precio)}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {[noches ? `${euros(o.precio / noches)} la noche` : 'en total', varias && o !== (actual ?? base) && (actual ?? base).precio !== null && o.precio !== (actual ?? base).precio ? diferencia(o.precio - (actual ?? base).precio!) : ''].filter(Boolean).join(' · ')}
                   </span>
-                </label>
-                <Enlace o={o} className="-mt-1 mb-1 ml-11" />
-              </div>
-            )
-          })}
-        </fieldset>
-      )}
-      <Nota id={e.id} de={nombre} m={m} marcar={marcar}>
-        {quitable && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => poner(QUITAR)}><X aria-hidden="true" />Quitar<span className="sr-only"> {base.titulo}</span></Button>}
+                </span>
+              )}
+            </label>
+            {o.enlace && <span className="relative z-10 border-t border-border px-4"><Enlace o={o} /></span>}
+          </div>
+        )
+      })}
+    </fieldset>
+  )
+}
+
+/** Tarjetas con su comentario y, si se puede, quitarlo del viaje. */
+export function Elegir({ quitable, plegada, ejemplo, ...x }: Parameters<typeof Tarjetas>[0] & { quitable?: boolean; plegada?: boolean; ejemplo?: string }) {
+  const { m, marcar, cerrada } = useEligiendo()
+  const base = x.e.opciones[0]
+  if (!elegida(x.e, m)) return <Quitado e={x.e} />
+  return (
+    <div className="min-w-0">
+      <Tarjetas {...x} />
+      <Nota id={x.e.id} de={x.nombre} abierta={!plegada} ejemplo={ejemplo}>
+        {quitable && <Button variant="ghost" size="sm" disabled={cerrada} className="text-muted-foreground" onClick={() => marcar(poner(x.e, QUITAR))}><X aria-hidden="true" />{x.e.opciones.length > 1 ? 'Ninguna' : 'Quitar'}<span className="sr-only"> {base.titulo}</span></Button>}
       </Nota>
+    </div>
+  )
+}
+
+export function Quitado({ e }: { e: Eleccion }) {
+  const { marcar, cerrada } = useEligiendo()
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border-strong px-4 py-3">
+      <p className="min-w-0 text-muted-foreground"><span className="sr-only">Quitado: </span><s>{e.opciones[0].titulo}</s></p>
+      <Button variant="outline" size="sm" disabled={cerrada} onClick={() => marcar(poner(e, e.opciones[0].id))}><RotateCcw aria-hidden="true" />Recuperar</Button>
     </div>
   )
 }

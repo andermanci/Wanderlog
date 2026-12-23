@@ -200,11 +200,12 @@ export default function App() {
 
             {/* Administración: fuera de AppLayout, con su propio layout. */}
             <Route element={<AdminRoute />}>
+              {/* A pantalla completa: el mapa de fondo y las decisiones, una a una. */}
+              <Route path="/admin/solicitudes/:requestId/propuesta" element={<ProposalPage />} />
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<AdminOverviewPage />} />
                 <Route path="solicitudes" element={<AdminRequestsPage />} />
                 <Route path="solicitudes/:requestId" element={<AdminRequestDetailPage />} />
-                <Route path="solicitudes/:requestId/propuesta" element={<ProposalPage />} />
                 <Route path="usuarios" element={<AdminUsersPage />} />
                 <Route path="usuarios/:userId" element={<AdminUserDetailPage />} />
                 <Route path="viajes" element={<AdminTripsPage />} />

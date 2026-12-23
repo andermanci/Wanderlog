@@ -1,19 +1,27 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { BedDouble, Check, CloudRain, Footprints, Hourglass, Inbox, Map as MapIcon, Minus, Plus, Send, Sparkles, TriangleAlert } from 'lucide-react'
-import { Badge, Button, Card, Chip, Empty, Modal, Notice, Page, Section, Stack, Switch, Textarea } from '@/design'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Hourglass, Inbox, Sparkles, TriangleAlert, X } from 'lucide-react'
+import { Button, Card, Chip, Empty, IconButton, Notice, Page, Switch, Textarea } from '@/design'
 import { useAdminRequest, useAnswerProposal, useProposal } from '@/lib/queries/admin'
-import { cn, formatDate } from '@/lib/utils'
+import { cn } from '@/lib/utils'
+import { Mapa3D, useToneHex, type Enfoque, type LatLng, type Pin3D } from '@/features/maps'
+import { destinoPorNombre } from '@/features/request/destinos'
 import type { AdminProposal, AdminRequest } from '@/types/database'
 import { textoRespuesta } from '../../../../supabase/functions/_shared/encargo'
-import { aplicar, cambios, fechaTexto, limpiarMarcas, limpiarPropuesta, obligaARehacer, total, type Accion, type Aviso, type Dia, type Marcas, type Propuesta } from '../../../../supabase/functions/_shared/propuesta'
-import { A_PIE, avisosNuevos, contexto, recorrido, type Tramo } from '../../../../supabase/functions/_shared/ruta'
+import { aplicar, elegida, fechaTexto, limpiarMarcas, limpiarPropuesta, obligaARehacer, total, type Accion, type Eleccion, type Marcas, type Opcion, type Propuesta } from '../../../../supabase/functions/_shared/propuesta'
+import { avisosNuevos, contexto, recorrido } from '../../../../supabase/functions/_shared/ruta'
 import { cuentas, textoDestino } from '../../../../supabase/functions/_shared/tripRequest'
 import { TablaSkeleton } from '../piezas'
-import { Elegir, Nota, type Marcar } from './Elegir'
-import { diferencia, duracion, euros, tramo } from './formato'
-import { MapaDia } from './MapaDia'
-import { Responder } from './Responder'
+import { nombreCiudad, useCiudades, type Ciudades } from './ciudades'
+import { Eligiendo, type Marcar } from './contexto'
+import { Descuadres, TodosLosDias, UnDia } from './Dias'
+import { Elegir, Nota } from './Elegir'
+import { MisCambios } from './MisCambios'
+import { ICONO, numerar, poner } from './elecciones'
+import { FotoSitio } from './Foto'
+import { diferencia, euros, tramo } from './formato'
+import { ListaAvisos, Repaso } from './Repaso'
+import { Fechas, Recorrido, Rutas } from './Ruta'
 
 export function ProposalPage() {
   const { requestId } = useParams<{ requestId: string }>()
@@ -32,16 +40,39 @@ export function ProposalPage() {
       </Page>
     )
   }
-  return <Propuesta_ key={f.data.id} s={s.data} f={f.data} back={back} />
+  return <Asistente key={f.data.id} s={s.data} f={f.data} volver={back.to} />
+}
+
+const FASES = { ruta: 'La ruta', vuelos: 'Transporte', dormir: 'Dormir', planes: 'Planes', dias: 'Día a día', extras: 'Extras', final: 'Repaso' } as const
+interface Paso { id: string; fase: keyof typeof FASES; corto: string }
+
+function pasosDe(p: Propuesta, lista: boolean): Paso[] {
+  const x: Paso[] = []
+  if (p.claves.length || p.avisos.some(a => a.nivel === 'grave')) x.push({ id: 'claves', fase: 'ruta', corto: 'Lo que conviene saber' })
+  if (p.rutas.length > 1) x.push({ id: 'ruta', fase: 'ruta', corto: 'La ruta' })
+  if (p.fechas.length > 1) x.push({ id: 'fechas', fase: 'ruta', corto: 'Las fechas' })
+  if (p.transportes.length) x.push({ id: 'vuelos', fase: 'vuelos', corto: 'El transporte' })
+  for (const b of p.bases) x.push({ id: `dormir-${b.id}`, fase: 'dormir', corto: `Dormir en ${nombreCiudad(b.lugar)}` })
+  for (const d of p.dias) for (const b of d.bloques) if (b.opciones.length > 1) x.push({ id: `plan-${b.id}`, fase: 'planes', corto: `Un plan para el ${fechaTexto(d.fecha)}` })
+  if (p.dias.length) x.push({ id: 'dias', fase: 'dias', corto: 'El viaje, día a día' })
+  if (p.ajustes.length) x.push({ id: 'ideas', fase: 'extras', corto: 'Ideas para mejorarlo' })
+  if (p.preguntas.length) x.push({ id: 'preguntas', fase: 'extras', corto: 'Las preguntas de Claude' })
+  if (lista) x.push({ id: 'final', fase: 'final', corto: 'El repaso' })
+  return x
+}
+
+function useAncha() {
+  const [v, setV] = useState(() => matchMedia('(min-width: 1024px)').matches)
+  useEffect(() => { const q = matchMedia('(min-width: 1024px)'), f = () => setV(q.matches); q.addEventListener('change', f); return () => q.removeEventListener('change', f) }, [])
+  return v
 }
 
 type Guardado = 'si' | 'guardando' | 'error'
 
-function Propuesta_({ s, f, back }: { s: AdminRequest; f: AdminProposal; back: { to: string; label: string } }) {
+function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver: string }) {
   const p = useMemo(() => limpiarPropuesta(f.content), [f.content])
   const [m, setM] = useState<Marcas>(() => limpiarMarcas(f.marcas))
   const [guardado, setGuardado] = useState<Guardado>('si')
-  const [respondiendo, setRespondiendo] = useState(false)
   const { mutateAsync } = useAnswerProposal(s.id)
   const pendiente = useRef<{ m: Marcas; t: number } | null>(null)
   const lista = !!f.lista_at, cerrada = !lista || s.status === 'entregada'
@@ -74,341 +105,263 @@ function Propuesta_({ s, f, back }: { s: AdminRequest; f: AdminProposal; back: {
   const ctx = useMemo(() => contexto(s.answers), [s.answers])
   const queda = useMemo(() => aplicar(p, m), [p, m])
   const nuevos = useMemo(() => avisosNuevos(p, m, ctx), [p, m, ctx])
-  const n = cambios(p, m).length, suma = total(p, m), tope = cuentas(s.answers).paraViaje
-  const respondida = f.accion && guardado === 'si'
+  const suma = total(p, m), tope = cuentas(s.answers).paraViaje, pais = textoDestino(s.answers)
+  const ciudades = useCiudades(p, pais)
 
-  return (
-    <Page
-      back={back} width="wide" eyebrow={`Propuesta ${f.version} · ${textoDestino(s.answers)}`} title={p.titulo || 'Propuesta en marcha'}
-      subtitle={p.dias.length ? `${tramo(p.dias[0].fecha, p.dias[p.dias.length - 1].fecha)} · ${p.dias.length} días` : undefined}
-    >
-      <Stack gap="lg">
-        <div className="space-y-4">
-          {!lista && <Notice tone="info" icon={Hourglass} title="Claude la está preparando">Lleva {p.dias.length} {p.dias.length === 1 ? 'día' : 'días'}. Podrás marcar cosas cuando la termine; esto se actualiza solo.</Notice>}
-          {respondida && (
-            <Notice tone="success" icon={Check} title={f.accion === 'crear' ? 'Le has dicho que cree el viaje' : 'Le has pedido otra propuesta'}>
-              Si cambias algo, tendrás que volver a responder.
-            </Notice>
-          )}
-          {p.resumen && <p className="max-w-3xl whitespace-pre-line text-[1.0625rem] leading-relaxed">{p.resumen}</p>}
-          {p.claves.length > 0 && (
-            <Card className="max-w-3xl">
-              <h2 className="title-card flex items-center gap-2"><Sparkles className="size-4.5 text-accent-foreground" aria-hidden="true" />Lo que ha descubierto</h2>
-              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[0.9375rem] marker:text-muted-foreground">{p.claves.map((c, i) => <li key={i}>{c}</li>)}</ul>
-            </Card>
+  const [params, setParams] = useSearchParams()
+  const pasos = useMemo(() => pasosDe(p, lista), [p, lista])
+  const indice = pasos.findIndex(x => x.id === params.get('paso')), paso = pasos[indice] as Paso | undefined
+  const dia = paso?.id === 'dias' ? p.dias.find(d => d.fecha === params.get('dia')) : undefined
+  const ir = (id: string | null, d?: string | null) => setParams(id ? { paso: id, ...(d && { dia: d }) } : {})
+  const ancha = useAncha(), panel = useRef<HTMLDivElement>(null), primera = useRef(true)
+  const donde = `${paso?.id ?? ''}/${dia?.fecha ?? ''}`
+  useEffect(() => {
+    if (primera.current) { primera.current = false; return }
+    panel.current?.scrollTo(0, 0)
+    window.scrollTo(0, 0)
+    document.querySelector<HTMLElement>('[data-paso] h1')?.focus({ preventScroll: true })
+  }, [donde])
+
+  const color = useToneHex('primary')
+  const [sinMapa, setSinMapa] = useState(false)
+  const escena = escenaDe({ p, queda, m, paso, dia: dia?.fecha, ciudades, salida: s.answers.salida, pais, ancha })
+  const [entero, setEntero] = useState(false)
+  const anchoPanel = Math.min(736, Math.round(window.innerWidth * 0.54))
+  const base = paso?.fase === 'dormir' ? p.bases.find(b => `dormir-${b.id}` === paso.id) : undefined
+  const deDia = paso?.fase === 'planes' ? p.dias.find(d => d.bloques.some(b => `plan-${b.id}` === paso.id)) : undefined
+  const bloque = deDia?.bloques.find(b => `plan-${b.id}` === paso?.id)
+  const deRuta = p.rutas.find(r => r.id === m.ruta) ?? p.rutas[0]
+  const otra = obligaARehacer(p, m) && <Notice tone="info" title="Esto cambia todos los días" action={<Button variant="outline" size="sm" onClick={() => ir('final')}>Ir al repaso</Button>}>Puedes pedir ya la propuesta nueva, o seguir marcando lo que te guste de esta para que Claude lo tenga en cuenta.</Notice>
+
+  const titular = (t: ReactNode, nota?: ReactNode) => (
+    <header className="mb-6">
+      <h1 tabIndex={-1} className="font-serif text-[2rem] font-medium leading-[1.08] tracking-tight outline-none lg:text-4xl">{t}</h1>
+      {nota && <p className="mt-2 text-[1.0625rem] leading-relaxed text-muted-foreground">{nota}</p>}
+    </header>
+  )
+  function contenido(): ReactNode {
+    if (dia) {
+      const r = recorrido(queda, queda.dias.find(d => d.fecha === dia.fecha)!)
+      return <UnDia key={dia.fecha} p={p} d={dia} n={p.dias.indexOf(dia) + 1} tramos={r.tramos} aPie={r.aPie} avisos={nuevos.filter(a => a.fecha === dia.fecha)} abrir={x => ir('dias', x)} />
+    }
+    if (base) {
+      const noches = Math.round((Date.parse(base.hasta) - Date.parse(base.desde)) / 86400000), ciudad = nombreCiudad(base.lugar)
+      return (
+        <>
+          <header className="relative -mx-5 -mt-2 mb-6 h-52 overflow-hidden text-white sm:mx-0 sm:rounded-2xl">
+            <FotoSitio sitio={{ busca: `${ciudad}, ${pais}`, cerca: ciudades.get(ciudad), radio: 80 }} className="absolute inset-0 size-full" />
+            <span className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />
+            <div className="absolute inset-x-5 bottom-4">
+              <p className="text-sm text-white/85">{noches} {noches === 1 ? 'noche' : 'noches'} · {tramo(base.desde, base.hasta)}</p>
+              <h1 tabIndex={-1} className="font-serif text-4xl font-medium leading-tight tracking-tight outline-none">¿Dónde dormir en {ciudad}?</h1>
+            </div>
+          </header>
+          {(base.porque || base.lugar !== ciudad) && <p className="mb-6 text-[1.0625rem] leading-relaxed"><span className="font-medium">{base.lugar}.</span> {base.porque}</p>}
+          <Elegir e={base} nombre={`alojamiento en ${base.lugar}`} icono={ICONO.hotel} hotelEn={`${ciudad}, ${pais}`} noches={noches} ejemplo="P. ej. «con piscina», «más céntrico», «no pases de 60 € la noche»" />
+        </>
+      )
+    }
+    if (bloque && deDia) {
+      return (
+        <>
+          {titular('¿Qué plan prefieres?', <><span className="inline-block first-letter:uppercase">{fechaTexto(deDia.fecha)}</span>{bloque.hora && `, a las ${bloque.hora}`} · {deDia.titulo || deDia.zona}</>)}
+          <Descuadres avisos={nuevos.filter(a => a.fecha === deDia.fecha)} className="mb-6" />
+          <Elegir e={bloque} nombre={`plan del ${fechaTexto(deDia.fecha)}`} icono={ICONO[bloque.tipo]} quitable ejemplo="P. ej. «esto por la tarde», «busca algo más tranquilo»" />
+          <Button variant="ghost" className="mt-3 -ml-3" onClick={() => ir('dias', deDia.fecha)}>Ver el día entero<ArrowRight aria-hidden="true" /></Button>
+        </>
+      )
+    }
+    switch (paso?.id) {
+      case 'claves': {
+        const graves = p.avisos.filter(a => a.nivel === 'grave')
+        return (
+          <>
+            {titular('Lo que conviene saber', 'Lo que Claude ha descubierto al investigar y condiciona el viaje.')}
+            {graves.length > 0 && (
+              <Notice tone="warning" icon={TriangleAlert} title={graves.length === 1 ? 'Hay algo que no cuadra' : `Hay ${graves.length} cosas que no cuadran`} className="mb-6">
+                <ListaAvisos xs={graves} />{p.motivo_avisos && <p className="mt-3"><span className="font-medium">Claude lo explica así: </span>{p.motivo_avisos}</p>}
+              </Notice>
+            )}
+            <ul className="space-y-3">{p.claves.map((c, i) => <li key={i} className="flex gap-3.5 rounded-2xl bg-card p-4 text-[0.9375rem] leading-relaxed shadow-card"><Sparkles className="mt-1 size-4.5 shrink-0 text-accent-foreground" aria-hidden="true" />{c}</li>)}</ul>
+            <Nota id="paso-claves" de="lo que conviene saber" abierta ejemplo="P. ej. «el calor no nos importa»" />
+          </>
+        )
+      }
+      case 'ruta': return <>{titular('¿Por dónde vamos?', 'Es lo primero que hay que decidir: lo demás depende de ella. Míralas en el mapa.')}<Rutas p={p} ciudades={ciudades} /><Nota id="paso-ruta" de="la ruta" rotulo="¿Cambiarías algo de la ruta?" abierta ejemplo="P. ej. «una noche menos en Hue y una más en la playa»" />{otra && <div className="mt-6">{otra}</div>}</>
+      case 'fechas': return <>{titular('¿Cuándo sale mejor?', 'Lo que costaría el viaje entero en cada fecha.')}<Fechas p={p} /><Nota id="paso-fechas" de="las fechas" rotulo="¿Otras fechas?" abierta ejemplo="P. ej. «mira también a finales de septiembre»" />{otra && <div className="mt-6">{otra}</div>}</>
+      case 'vuelos': return (
+        <>
+          {titular('¿Cómo llegan?', 'Precios del día en que los miró. Claude los vuelve a comprobar al crear el viaje.')}
+          <div className="space-y-9">{p.transportes.map(t => <section key={t.id}><h2 className="title-section mb-3">{t.titulo}</h2><Elegir e={t} nombre={t.titulo} icono={/vuelo|avi[oó]n/i.test(t.titulo) ? ICONO.vuelo : ICONO.traslado} billete quitable ejemplo="P. ej. «sin escalas de noche», «salir desde Madrid»" /></section>)}</div>
+        </>
+      )
+      case 'dias': return <>{titular('El viaje, día a día', 'Toca un día para ver el recorrido, comentarlo o quitar algo.')}<TodosLosDias p={p} abrir={x => ir('dias', x)} /></>
+      case 'ideas': return (
+        <>
+          {titular('Ideas para mejorarlo', 'Activa las que te gusten.')}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {p.ajustes.map(a => {
+              const si = m.ajustes.includes(a.id)
+              return (
+                <label key={a.id} className={cn('flex cursor-pointer flex-col rounded-2xl border-2 bg-card p-5 shadow-card transition-colors', si ? 'border-primary' : 'border-transparent')}>
+                  <span className="flex items-start justify-between gap-3">
+                    <span className={cn('font-serif text-2xl font-medium tabular-nums', a.diferencia !== null && a.diferencia < 0 && 'text-success')}>{a.diferencia ? diferencia(a.diferencia) : a.diferencia === 0 ? 'Sin coste' : 'Sin precio'}</span>
+                    <Switch checked={si} aria-label={a.titulo} disabled={cerrada} onCheckedChange={v => marcar(x => ({ ajustes: v ? [...x.ajustes, a.id] : x.ajustes.filter(i => i !== a.id) }))} />
+                  </span>
+                  <span className="mt-2 font-medium">{a.titulo}</span><span className="mt-1 text-sm text-muted-foreground">{a.detalle}</span>
+                </label>
+              )
+            })}
+          </div>
+          <Nota id="paso-ideas" de="las ideas" rotulo="¿Se te ocurre otra idea?" abierta ejemplo="P. ej. «una cena especial, es nuestro aniversario»" />
+        </>
+      )
+      case 'preguntas': return (
+        <>
+          {titular('Claude te pregunta', 'Lo que no sepas, déjalo en blanco: decidirá Claude.')}
+          <div className="space-y-4">
+            {p.preguntas.map(q => {
+              const r = m.preguntas[q.id] ?? '', responde = (t: string) => marcar(x => ({ preguntas: { ...x.preguntas, [q.id]: t } }))
+              return (
+                <Card key={q.id} className="space-y-3">
+                  <p className="font-serif text-xl font-medium leading-snug">{q.pregunta}</p>
+                  {q.opciones.length > 0 && <div className="flex flex-wrap gap-2">{q.opciones.map(o => <Chip key={o} selected={r === o} disabled={cerrada} onClick={() => responde(r === o ? '' : o)}>{o}</Chip>)}</div>}
+                  <Textarea rows={2} maxLength={1000} disabled={cerrada} aria-label={`Respuesta a: ${q.pregunta}`} placeholder={q.opciones.length ? 'O escríbelo tú' : 'Tu respuesta'} value={q.opciones.includes(r) ? '' : r} onChange={e => responde(e.target.value)} />
+                </Card>
+              )
+            })}
+          </div>
+        </>
+      )
+      default: return <>{titular('Así queda el viaje', 'Repásalo y dile a Claude qué hacer.')}<Repaso p={p} suma={suma} tope={tope} ir={ir} previa={f.accion} respondida={!!f.accion && guardado === 'si'} texto={a => textoRespuesta(s.id, f.version, p, m, a, s.trip_id)} guardar={a => guardar(m, a)} /></>
+    }
+  }
+
+  const mapa = sinMapa ? <div className="size-full bg-linear-to-b from-[#13204a] to-[#2f6d8f]" /> : (
+    <Mapa3D {...escena} color={color} tapado={paso ? { right: ancha ? anchoPanel + 16 : 0 } : ancha ? { left: Math.round(window.innerWidth * 0.42) } : { bottom: Math.round(window.innerHeight * 0.52) }} interactivo={ancha} alPulsar={id => { const e = base ?? bloque; if (e) marcar(poner(e, id)) }} alFallar={() => setSinMapa(true)} />
+  )
+  if (!paso) {
+    const noches = deRuta?.noches.reduce((n, x) => n + x.noches, 0) ?? 0
+    return (
+      <div className="relative min-h-svh overflow-hidden bg-[#0b1430] text-white">
+        <div className="absolute inset-0">{mapa}</div>
+        <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#0b1430] from-45% to-transparent to-75% lg:bg-linear-to-r lg:from-[#0b1430]/90 lg:from-15% lg:to-60%" />
+        <Button asChild variant="secondary" size="sm" className="absolute left-4 top-[calc(1rem+env(safe-area-inset-top))] md:left-8 md:top-8"><Link to={volver}><ArrowLeft aria-hidden="true" />La solicitud</Link></Button>
+        <div data-paso className="pointer-events-none relative flex min-h-svh max-w-2xl flex-col justify-end px-5 pb-8 pt-[38svh] md:px-10 md:pb-14 lg:justify-center lg:pt-24">
+          <p className="mb-2 text-sm font-semibold uppercase tracking-[0.1em] text-white/75">Propuesta {f.version} · {pais}</p>
+          <h1 tabIndex={-1} className="font-serif text-4xl font-medium leading-[1.05] tracking-tight outline-none md:text-6xl">{p.titulo || 'Propuesta en marcha'}</h1>
+          {deRuta && <p className="mt-4 text-sm font-medium text-white/90"><Recorrido lugares={deRuta.noches.map(n => nombreCiudad(n.lugar))} /></p>}
+          {p.resumen && <p className={cn('mt-4 whitespace-pre-line text-[0.9375rem] leading-relaxed text-white/80 md:text-base lg:line-clamp-none', !entero && 'line-clamp-3')}>{p.resumen}</p>}
+          {p.resumen.length > 160 && !entero && <button type="button" className="pointer-events-auto -mb-2 self-start py-2 text-sm font-semibold underline underline-offset-4 lg:hidden" onClick={() => setEntero(true)}>Leer más</button>}
+          <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
+            {[[p.dias.length, p.dias.length === 1 ? 'día' : 'días'], noches ? [noches, 'noches'] : null, suma ? [euros(suma), tope !== null ? `de ${euros(tope)}` : 'en total'] : null].map(x => x && <div key={x[1]}><dt className="sr-only">{x[1]}</dt><dd><span className="font-serif text-3xl font-medium tabular-nums">{x[0]}</span> <span className="text-sm text-white/75">{x[1]}</span></dd></div>)}
+          </dl>
+          {!lista && <p className="mt-6 flex items-start gap-2.5 rounded-xl bg-white/12 p-4 text-sm backdrop-blur"><Hourglass className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span><span className="font-semibold">Claude la está preparando.</span> Podrás marcar cosas cuando la termine; esto se actualiza solo.</span></p>}
+          {pasos.length > 0 && (
+            <div className="pointer-events-auto mt-8 flex flex-wrap items-center gap-3">
+              <Button variant="primary" size="lg" className="h-14 px-8" onClick={() => ir(pasos[0].id)}>{lista ? 'Verla y elegir' : 'Ver lo que lleva'}<ArrowRight aria-hidden="true" /></Button>
+              {lista && <Button variant="secondary" size="lg" className="h-14" onClick={() => ir('final')}>Ir al repaso</Button>}
+            </div>
           )}
         </div>
+      </div>
+    )
+  }
 
-        <fieldset disabled={cerrada} className="min-w-0 space-y-10">
-          <legend className="sr-only">Propuesta de viaje</legend>
-          <Avisos p={p} />
-          {p.rutas.length > 0 && <Rutas p={p} m={m} marcar={marcar} />}
-          {p.fechas.length > 0 && <Fechas_ p={p} m={m} marcar={marcar} />}
-          {obligaARehacer(p, m) && <Notice tone="info">Con otra ruta u otras fechas cambian todos los días. Puedes seguir marcando lo que te guste de estos: Claude lo tendrá en cuenta al rehacerla.</Notice>}
-
-          {p.transportes.length > 0 && (
-            <Section title="Vuelos y transporte" description="Precios del día en que los miró. Claude los vuelve a comprobar al crear el viaje.">
-              <div className={cn('grid gap-4', p.transportes.length > 1 && 'lg:grid-cols-2')}>
-                {p.transportes.map(t => <Card key={t.id}><h3 className="title-card mb-3">{t.titulo}</h3><Elegir e={t} nombre={t.titulo} m={m} marcar={marcar} quitable /></Card>)}
+  const fases = (Object.keys(FASES) as (keyof typeof FASES)[]).map(id => ({ id, suyos: pasos.filter(x => x.fase === id) })).filter(x => x.suyos.length)
+  const enFase = pasos.filter(x => x.fase === paso.fase), siguiente = pasos[indice + 1]
+  return (
+    <Eligiendo.Provider value={{ m, marcar, cerrada, pais }}>
+      <div className="min-h-svh bg-background lg:h-dvh lg:overflow-hidden">
+        <div className="fixed inset-x-0 top-0 h-[36svh] overflow-hidden bg-[#0b1430] lg:h-dvh">{mapa}</div>
+        <div ref={panel} data-paso
+          className="relative z-10 mt-[calc(36svh-1.75rem)] min-h-[calc(64svh+1.75rem)] rounded-t-3xl bg-background shadow-float lg:absolute lg:inset-y-4 lg:right-4 lg:mt-0 lg:min-h-0 lg:overflow-y-auto lg:rounded-3xl"
+          style={ancha ? { width: anchoPanel } : undefined}>
+          <header className="bar-glass sticky top-0 z-20 rounded-t-3xl border-b border-border px-4 pb-3 pt-3 sm:px-6">
+            <div className="flex items-center gap-3">
+              <IconButton label="Volver a la portada" onClick={() => ir(null)}><X /></IconButton>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">{FASES[paso.fase]}{enFase.length > 1 && <span className="font-normal text-muted-foreground"> · {enFase.indexOf(paso) + 1} de {enFase.length}</span>}</p>
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  {guardado === 'guardando' ? 'Guardando…' : guardado === 'error' ? <button type="button" className="font-medium text-destructive underline" onClick={() => guardar(m).catch(() => {})}>Sin guardar. Reintentar</button> : cerrada ? 'Solo lectura' : 'Guardado'}
+                </p>
               </div>
-            </Section>
-          )}
-          {p.bases.length > 0 && (
-            <Section title="Dónde dormir">
-              <div className={cn('grid gap-4', p.bases.length > 1 && 'lg:grid-cols-2')}>
-                {p.bases.map(b => (
-                  <Card key={b.id}>
-                    <h3 className="title-card">{b.lugar}</h3>
-                    <p className="text-sm text-muted-foreground">{tramo(b.desde, b.hasta)}</p>
-                    {b.porque && <p className="mt-1 text-sm">{b.porque}</p>}
-                    <div className="mt-3"><Elegir e={b} nombre={`alojamiento en ${b.lugar}`} m={m} marcar={marcar} /></div>
-                  </Card>
-                ))}
-              </div>
-            </Section>
-          )}
-
-          {p.dias.length > 0 && <Dias p={p} queda={queda} nuevos={nuevos} m={m} marcar={marcar} />}
-
-          {p.ajustes.length > 0 && (
-            <Section title="Ideas para mejorarlo" description="Activa las que te gusten.">
-              <Card pad="none" className="divide-y divide-border">
-                {p.ajustes.map(a => (
-                  <label key={a.id} className="flex cursor-pointer items-start justify-between gap-4 p-4">
-                    <span className="min-w-0"><span className="block font-medium">{a.titulo}{a.diferencia ? <span className="ml-2 text-sm font-normal tabular-nums text-muted-foreground">{diferencia(a.diferencia)}</span> : null}</span><span className="block text-sm text-muted-foreground">{a.detalle}</span></span>
-                    <Switch checked={m.ajustes.includes(a.id)} aria-label={a.titulo} disabled={cerrada} onCheckedChange={v => marcar(x => ({ ajustes: v ? [...x.ajustes, a.id] : x.ajustes.filter(i => i !== a.id) }))} />
-                  </label>
-                ))}
-              </Card>
-            </Section>
-          )}
-
-          {p.dinero.length > 0 && <Dinero p={p} suma={suma} tope={tope} />}
-
-          {p.preguntas.length > 0 && (
-            <Section title="Claude te pregunta">
-              <div className="space-y-3">
-                {p.preguntas.map(q => {
-                  const r = m.preguntas[q.id] ?? '', poner = (t: string) => marcar(x => ({ preguntas: { ...x.preguntas, [q.id]: t } }))
-                  return (
-                    <Card key={q.id} className="space-y-3">
-                      <p className="font-medium">{q.pregunta}</p>
-                      {q.opciones.length > 0 && <div className="flex flex-wrap gap-2">{q.opciones.map(o => <Chip key={o} selected={r === o} disabled={cerrada} onClick={() => poner(r === o ? '' : o)}>{o}</Chip>)}</div>}
-                      <Textarea rows={2} maxLength={1000} aria-label={`Respuesta a: ${q.pregunta}`} placeholder={q.opciones.length ? 'O escríbelo tú' : 'Tu respuesta'} value={q.opciones.includes(r) ? '' : r} onChange={e => poner(e.target.value)} />
-                    </Card>
-                  )
-                })}
-              </div>
-            </Section>
-          )}
-
-          <Section title="Algo más para Claude">
-            <Textarea aria-label="Algo más para Claude" rows={4} maxLength={5000} value={m.general} placeholder="Lo que quieras cambiar del viaje en general" onChange={e => { const general = e.target.value; marcar(() => ({ general })) }} />
-          </Section>
-        </fieldset>
-
-        <Fondo p={p} />
-      </Stack>
-
-      {!cerrada && (
-        <div className="bar-glass sticky bottom-0 z-20 -mx-4 mt-10 border-t border-border px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:mx-0 md:rounded-t-2xl md:border-x md:px-6">
-          <div className="flex items-center justify-between gap-4">
-            <div className="min-w-0 text-sm">
-              <p className={cn('font-semibold tabular-nums', tope !== null && suma > tope && 'text-destructive')}>{euros(suma)}{tope !== null && <span className="font-normal text-muted-foreground"> de {euros(tope)}</span>}</p>
-              <p className="text-muted-foreground" aria-live="polite">
-                {n === 0 ? 'Sin cambios' : n === 1 ? '1 cambio' : `${n} cambios`}
-                {guardado === 'guardando' ? ' · guardando…' : guardado === 'error' ? '' : n > 0 ? ' · guardado' : ''}
-                {guardado === 'error' && <button type="button" className="ml-1 font-medium text-destructive underline" onClick={() => guardar(m).catch(() => {})}>Sin guardar. Reintentar</button>}
+              <MisCambios p={p} id={s.id} respondida={!!f.accion && guardado === 'si'} error={guardado === 'error'} asegurar={() => pendiente.current ? guardar(pendiente.current.m) : Promise.resolve()} />
+              <p className="shrink-0 text-right leading-tight tabular-nums">
+                <span className={cn('block font-serif text-xl font-medium', tope !== null && suma > tope && 'text-destructive')}>{euros(suma)}</span>
+                {tope !== null && <span className="block text-xs text-muted-foreground">de {euros(tope)}</span>}
               </p>
             </div>
-            <Button variant="primary" className="shrink-0" onClick={() => setRespondiendo(true)}><Send aria-hidden="true" />{respondida ? 'Volver a copiar' : 'Responder a Claude'}</Button>
-          </div>
+            <nav aria-label="Pasos" className="mt-2 flex gap-1.5">
+              {fases.map(x => {
+                const i = x.suyos.indexOf(paso), hecha = pasos.indexOf(x.suyos[0]) < indice
+                return (
+                  <button key={x.id} type="button" onClick={() => ir(x.suyos[0].id)} aria-current={i >= 0 ? 'step' : undefined} aria-label={FASES[x.id]} className="group min-w-0 flex-1 pt-2 text-left">
+                    <span className="block h-1.5 overflow-hidden rounded-full bg-border"><span className="block h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: i >= 0 ? `${100 * (i + 1) / x.suyos.length}%` : hecha ? '100%' : '0%' }} /></span>
+                    <span className={cn('mt-1 hidden truncate text-xs sm:block', i >= 0 ? 'font-semibold text-accent-foreground' : 'text-muted-foreground group-hover:text-foreground')}>{FASES[x.id]}</span>
+                  </button>
+                )
+              })}
+            </nav>
+          </header>
+          <main key={donde} className="animate-rise overflow-x-clip px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-7 sm:px-7">
+            {contenido()}
+            <footer className="mt-10 flex flex-wrap items-center gap-3 border-t border-border pt-6">
+              <Button variant="ghost" onClick={() => dia ? ir('dias') : ir(pasos[indice - 1]?.id ?? null)}><ArrowLeft aria-hidden="true" />Atrás</Button>
+              {siguiente && <Button variant="primary" size="lg" className="ml-auto h-auto min-h-12 max-w-full whitespace-normal py-2.5" onClick={() => ir(siguiente.id)}><span>Seguir<span className="block text-xs font-normal opacity-85">{siguiente.corto}</span></span><ArrowRight aria-hidden="true" /></Button>}
+            </footer>
+          </main>
         </div>
-      )}
-      {respondiendo && (
-        <Responder open onOpenChange={setRespondiendo} p={p} m={m} previa={f.accion}
-          texto={a => textoRespuesta(s.id, f.version, p, m, a, s.trip_id)} guardar={a => guardar(m, a)} />
-      )}
-    </Page>
-  )
-}
-
-const ListaAvisos = ({ xs }: { xs: Aviso[] }) => <ul className="mt-2 list-disc space-y-1 pl-5">{xs.map((a, i) => <li key={i}>{a.fecha && <span className="font-medium">{formatDate(a.fecha, 'EEE d')}: </span>}{a.texto}</li>)}</ul>
-
-function Avisos({ p }: { p: Propuesta }) {
-  const graves = p.avisos.filter(a => a.nivel === 'grave'), leves = p.avisos.filter(a => a.nivel === 'leve')
-  if (!p.avisos.length && !p.motivo_avisos) return null
-  return (
-    <div className="space-y-3">
-      {graves.length > 0 && (
-        <Notice tone="warning" icon={TriangleAlert} title={graves.length === 1 ? 'Hay algo que no cuadra' : `Hay ${graves.length} cosas que no cuadran`}>
-          <ListaAvisos xs={graves} />
-          {p.motivo_avisos && <p className="mt-3"><span className="font-medium">Claude lo explica así: </span>{p.motivo_avisos}</p>}
-        </Notice>
-      )}
-      {leves.length > 0 && <Plegable titulo={`Detalles que conviene mirar (${leves.length})`}><ListaAvisos xs={leves} /></Plegable>}
-    </div>
-  )
-}
-
-function Plegable({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <details className="rounded-2xl border border-border bg-card px-4 text-sm open:pb-4">
-      <summary className="flex min-h-12 cursor-pointer items-center font-medium">{titulo}</summary>
-      {children}
-    </details>
-  )
-}
-
-function Rutas({ p, m, marcar }: { p: Propuesta; m: Marcas; marcar: Marcar }) {
-  const actual = m.ruta ?? p.rutas[0].id
-  return (
-    <Section title="La ruta" description={p.rutas.length > 1 ? 'Es lo primero que hay que decidir: lo demás depende de ella.' : undefined}>
-      <div role="radiogroup" aria-label="Ruta" className={cn('grid gap-4', p.rutas.length > 1 && 'md:grid-cols-2', p.rutas.length > 2 && 'lg:grid-cols-3')}>
-        {p.rutas.map((r, i) => (
-          <label key={r.id} className={cn('flex cursor-pointer flex-col rounded-2xl border bg-card p-5 shadow-card transition-colors has-focus-visible:outline-2 has-focus-visible:outline-ring', actual === r.id ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-border-strong')}>
-            <span className="flex items-start gap-3">
-              <input type="radio" name="ruta" checked={actual === r.id} onChange={() => marcar(() => ({ ruta: i ? r.id : null }))} className="mt-1 size-5 shrink-0 accent-primary focus-visible:outline-none" />
-              <span className="min-w-0">{i === 0 && <span className="eyebrow block">Recomendada</span>}<span className="title-card block">{r.nombre}</span></span>
-            </span>
-            <span className="mt-2 block text-sm text-muted-foreground">{r.resumen}</span>
-            {r.noches.length > 0 && <span className="mt-3 flex flex-wrap gap-1.5">{r.noches.map((x, k) => <Badge key={k} tone="neutral" icon={BedDouble}>{x.lugar} · {x.noches}</Badge>)}</span>}
-            <span className="mt-3 block space-y-1 text-sm">
-              {r.a_favor.map((t, k) => <span key={k} className="flex gap-2"><Plus className="mt-0.5 size-4 shrink-0 text-success" aria-label="A favor:" />{t}</span>)}
-              {r.en_contra.map((t, k) => <span key={k} className="flex gap-2 text-muted-foreground"><Minus className="mt-0.5 size-4 shrink-0" aria-label="En contra:" />{t}</span>)}
-            </span>
-            {r.coste !== null && <span className="mt-auto block pt-4 font-semibold tabular-nums">{euros(r.coste)}</span>}
-          </label>
-        ))}
       </div>
-    </Section>
+    </Eligiendo.Provider>
   )
 }
 
-function Fechas_({ p, m, marcar }: { p: Propuesta; m: Marcas; marcar: Marcar }) {
-  const base = p.fechas[0], actual = m.fechas ?? base.id
-  const costes = p.fechas.map(f => f.coste).filter((c): c is number => c !== null), barato = costes.length > 1 ? Math.min(...costes) : null
-  return (
-    <Section title="Las fechas" description="Lo que costaría todo el viaje en cada una.">
-      <Card pad="none" role="radiogroup" aria-label="Fechas" className="divide-y divide-border overflow-hidden">
-        {p.fechas.map((f, i) => (
-          <label key={f.id} className={cn('flex cursor-pointer gap-3 p-4 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring', actual === f.id && 'bg-primary-soft/40')}>
-            <input type="radio" name="fechas" checked={actual === f.id} onChange={() => marcar(() => ({ fechas: i ? f.id : null }))} className="mt-0.5 size-5 shrink-0 accent-primary focus-visible:outline-none" />
-            <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="font-medium">{tramo(f.desde, f.hasta)}</span>
-                {i === 0 && <Badge tone="primary">Recomendada</Badge>}
-                {f.coste !== null && f.coste === barato && <Badge tone="success">La más barata</Badge>}
-              </span>
-              {f.nota && <span className="mt-0.5 block text-sm text-muted-foreground">{f.nota}</span>}
-            </span>
-            <span className="shrink-0 text-right tabular-nums">
-              <span className="block font-semibold">{f.coste === null ? 'Sin precio' : euros(f.coste)}</span>
-              {i > 0 && f.coste !== null && base.coste !== null && f.coste !== base.coste && <span className="block text-sm text-muted-foreground">{diferencia(f.coste - base.coste)}</span>}
-            </span>
-          </label>
-        ))}
-      </Card>
-    </Section>
-  )
-}
+const punto = (o: Opcion): LatLng | null => o.lat !== null && o.lng !== null ? { lat: o.lat, lng: o.lng } : null
+const Chincheta = ({ children, activa = true }: { children: ReactNode; activa?: boolean }) => (
+  <span className="flex flex-col items-center drop-shadow-lg">
+    <span className={cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold shadow-raised transition-colors', activa ? 'bg-[#c2491d] text-white' : 'bg-white text-[#2b1c14]')}>{children}</span>
+    <span className={cn('-mt-1 size-2.5 rotate-45', activa ? 'bg-[#c2491d]' : 'bg-white')} />
+  </span>
+)
 
-const enCasa = (p: Propuesta, f: string) => { const o = p.bases.find(b => b.desde <= f && f < b.hasta)?.opciones[0] ?? p.bases.find(b => b.hasta === f)?.opciones[0]; return o && o.lat !== null && o.lng !== null ? { lat: o.lat, lng: o.lng } : null }
+const Numero = ({ children, title }: { children: ReactNode; title: string }) => <span title={title} className="grid size-8 place-items-center rounded-full border-2 border-white bg-[#c2491d] text-sm font-bold text-white shadow-raised">{children}</span>
 
-function Dias({ p, queda, nuevos, m, marcar }: { p: Propuesta; queda: Propuesta; nuevos: Aviso[]; m: Marcas; marcar: Marcar }) {
-  const [activo, setActivo] = useState(p.dias[0].fecha)
-  const [mapa, setMapa] = useState<string | null>(null)
-  const ancha = useAncha()
-  const caja = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    // El día que cruza el tercio de arriba de la pantalla es el que enseña el mapa.
-    const o = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) setActivo((e.target as HTMLElement).dataset.dia!) }, { rootMargin: '-30% 0px -69% 0px' })
-    caja.current?.querySelectorAll('[data-dia]').forEach(e => o.observe(e))
-    return () => o.disconnect()
-  }, [p.dias.length])
-  const recorridos = useMemo(() => new Map(queda.dias.map(d => [d.fecha, recorrido(queda, d)])), [queda])
-  const pintar = (f: string) => (
-    <MapaDia cama={enCasa(queda, f)} paradas={numerar(recorridos.get(f)?.tramos ?? []).flatMap(t => t.punto ? [{ n: t.n, titulo: t.bloque.opciones[0].titulo, punto: t.punto }] : [])} />
-  )
-  const ir = (f: string) => document.getElementById(`dia-${f}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  const dia = p.dias.find(d => d.fecha === (ancha ? activo : mapa))
-  const chips = (
-    <nav aria-label="Días" className="flex flex-wrap gap-1.5">
-      {p.dias.map((d, i) => (
-        <button key={d.fecha} type="button" onClick={() => ir(d.fecha)} aria-label={`Día ${i + 1}, ${fechaTexto(d.fecha)}`} aria-current={ancha && activo === d.fecha ? 'true' : undefined}
-          className={cn('grid h-9 min-w-9 place-items-center rounded-full px-2 text-sm font-medium tabular-nums transition-colors', ancha && activo === d.fecha ? 'bg-primary text-primary-foreground' : 'bg-secondary hover:bg-border')}>{i + 1}</button>
-      ))}
-    </nav>
-  )
-  return (
-    <Section title="Día a día" description="Donde hay varias opciones, elige la que prefieras. Lo que no toques se queda como está.">
-      {!ancha && chips}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div ref={caja} className="min-w-0 space-y-5">
-          {p.dias.map((d, i) => (
-            <DiaCard key={d.fecha} d={d} n={i + 1} tramos={recorridos.get(d.fecha)?.tramos ?? []} aPie={recorridos.get(d.fecha)?.aPie ?? 0}
-              avisos={nuevos.filter(a => a.fecha === d.fecha)} m={m} marcar={marcar} verMapa={ancha ? undefined : () => setMapa(d.fecha)} />
-          ))}
-        </div>
-        {ancha && dia && (
-          <aside aria-label="Mapa del día" className="sticky top-32 h-fit space-y-3">
-            <div className="h-88 overflow-hidden rounded-2xl border border-border shadow-card">{pintar(dia.fecha)}</div>
-            <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground first-letter:uppercase inline-block">{fechaTexto(dia.fecha)}</span> · {dia.zona}</p>
-            {chips}
-          </aside>
-        )}
-      </div>
-      {!ancha && dia && (
-        <Modal open onOpenChange={v => { if (!v) setMapa(null) }} title={dia.titulo || dia.zona} description={fechaTexto(dia.fecha)} size="lg">
-          <div className="h-[60dvh] overflow-hidden rounded-xl">{pintar(dia.fecha)}</div>
-        </Modal>
-      )}
-    </Section>
-  )
-}
-
-/** Los traslados y vuelos no llevan número: no son una parada. */
-const numerar = (ts: Tramo[]) => { let n = 0; return ts.map(t => ({ ...t, n: t.bloque.tipo === 'traslado' || t.bloque.tipo === 'vuelo' ? 0 : ++n })).map(t => t.n ? t : { ...t, punto: null }) }
-
-function useAncha() {
-  const [v, setV] = useState(() => matchMedia('(min-width: 1024px)').matches)
-  useEffect(() => { const q = matchMedia('(min-width: 1024px)'), f = () => setV(q.matches); q.addEventListener('change', f); return () => q.removeEventListener('change', f) }, [])
-  return v
-}
-
-function DiaCard({ d, n, tramos, aPie, avisos, m, marcar, verMapa }: { d: Dia; n: number; tramos: Tramo[]; aPie: number; avisos: Aviso[]; m: Marcas; marcar: Marcar; verMapa?: () => void }) {
-  const con = new Map(numerar(tramos).map(t => [t.bloque.id, t]))
-  return (
-    <Card id={`dia-${d.fecha}`} data-dia={d.fecha} className="scroll-mt-32">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="eyebrow">Día {n} · {fechaTexto(d.fecha)}</p>
-          <h3 className="title-section mt-0.5">{d.titulo || d.zona}</h3>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-            {d.titulo && d.zona && <span>{d.zona}</span>}
-            {aPie >= 0.5 && <span className="inline-flex items-center gap-1"><Footprints className="size-4" aria-hidden="true" />{aPie.toFixed(1).replace('.', ',')} km andando</span>}
-          </p>
-        </div>
-        {verMapa && <Button variant="outline" size="sm" className="shrink-0" onClick={verMapa}><MapIcon aria-hidden="true" />Mapa</Button>}
-      </header>
-      {d.resumen && <p className="mt-3 whitespace-pre-line text-[0.9375rem]">{d.resumen}</p>}
-      {avisos.length > 0 && (
-        <Notice tone="warning" icon={TriangleAlert} title="Con lo que has elegido" className="mt-4">
-          <ul className="space-y-1">{avisos.map((a, i) => <li key={i}>{a.texto}</li>)}</ul>
-          <p className="mt-1">Puedes dejarlo así: Claude reajustará el día.</p>
-        </Notice>
-      )}
-      <ol className="mt-5">
-        {d.bloques.map(b => {
-          const t = con.get(b.id)
-          return (
-            <li key={b.id} className="not-first:mt-1">
-              {t && t.minutos !== null && t.minutos > 0 && <p className="py-2 pl-10 text-xs text-muted-foreground">↓ {duracion(t.minutos)}{t.bloque.modo ? ` · ${t.bloque.modo}` : t.km === null ? '' : t.km <= A_PIE ? ' a pie' : ' en transporte'}{t.bloque.traslado === null ? ' (aprox.)' : ''}</p>}
-              <div className="flex gap-3">
-                <span className={cn('grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums', t?.n ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground')} aria-hidden="true">{t?.n || '·'}</span>
-                <div className="min-w-0 flex-1 pb-3">
-                  {(b.hora || b.minutos) && <p className="mb-1 pt-1 text-sm font-medium tabular-nums text-muted-foreground">{[b.hora, b.minutos ? duracion(b.minutos) : '', b.fija ? 'hora fija' : ''].filter(Boolean).join(' · ')}</p>}
-                  <Elegir e={b} nombre={b.opciones[0].titulo} m={m} marcar={marcar} quitable />
-                </div>
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-      {d.plan_b && <p className="mt-2 flex gap-2 rounded-xl bg-sunken p-3 text-sm"><CloudRain className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span><span className="font-medium">Plan B: </span>{d.plan_b}</span></p>}
-      <div className="mt-3 border-t border-border pt-2"><Nota id={d.fecha} de={`el ${fechaTexto(d.fecha)}, el día entero`} rotulo="Comentar el día entero" m={m} marcar={marcar} /></div>
-    </Card>
-  )
-}
-
-function Dinero({ p, suma, tope }: { p: Propuesta; suma: number; tope: number | null }) {
-  const base = p.dinero.reduce((s, d) => s + d.importe, 0), dif = suma - Math.round(base)
-  return (
-    <Section title="Las cuentas" description="De la opción recomendada, para todo el grupo y sin vuestra tarifa.">
-      <Card className="max-w-2xl">
-        <dl className="space-y-2.5 text-[0.9375rem]">
-          {p.dinero.map((d, i) => <div key={i} className="flex justify-between gap-4"><dt className="min-w-0">{d.concepto}{!d.real && <span className="ml-1.5 text-sm text-muted-foreground">estimado</span>}</dt><dd className="shrink-0 tabular-nums">{euros(d.importe)}</dd></div>)}
-          {dif !== 0 && <div className="flex justify-between gap-4 text-accent-foreground"><dt>Con lo que has elegido</dt><dd className="tabular-nums">{diferencia(dif)}</dd></div>}
-          <div className="flex justify-between gap-4 border-t border-border pt-3 font-semibold"><dt>Total</dt><dd className="tabular-nums">{euros(suma)}</dd></div>
-        </dl>
-        {tope !== null && (suma > tope
-          ? <Notice tone="danger" className="mt-4">Se pasa {euros(suma - tope)} de los {euros(tope)} que tienen para el viaje.</Notice>
-          : <p className="mt-3 text-sm text-muted-foreground">Sobran {euros(tope - suma)} de los {euros(tope)} que tienen para el viaje.</p>)}
-      </Card>
-    </Section>
-  )
-}
-
-function Fondo({ p }: { p: Propuesta }) {
-  if (!p.dudas.length && !p.fuentes.length) return null
-  return (
-    <div className="space-y-3">
-      {p.dudas.length > 0 && <Notice tone="neutral" title="Lo que no ha podido confirmar"><ul className="mt-1 list-disc space-y-1 pl-5">{p.dudas.map((d, i) => <li key={i}>{d}</li>)}</ul></Notice>}
-      {p.fuentes.length > 0 && (
-        <Plegable titulo={`De dónde lo ha sacado (${p.fuentes.length})`}>
-          <ul className="space-y-2">{p.fuentes.map((f, i) => <li key={i} className="break-words"><a href={f.url} target="_blank" rel="noreferrer" className="font-medium text-accent-foreground hover:underline">{f.titulo}</a>{f.para && <span className="block text-muted-foreground">{f.para}</span>}</li>)}</ul>
-        </Plegable>
-      )}
-    </div>
-  )
+/** Qué enseña el mapa en cada paso: adónde mira, qué pinta y qué línea dibuja. */
+function escenaDe({ p, queda, m, paso, dia, ciudades, salida, pais, ancha }: {
+  p: Propuesta; queda: Propuesta; m: Marcas; paso?: Paso; dia?: string; ciudades: Ciudades; salida: string; pais: string; ancha: boolean
+}): { enfoque: Enfoque; pines: Pin3D[]; linea: LatLng[] } {
+  const ruta = p.rutas.find(r => r.id === m.ruta) ?? p.rutas[0]
+  const nombres = ruta ? ruta.noches.map(n => ({ n: nombreCiudad(n.lugar), noches: n.noches })) : p.bases.map(b => ({ n: nombreCiudad(b.lugar), noches: 0 }))
+  const paradas = nombres.flatMap(x => { const c = ciudades.get(x.n); return c ? [{ ...x, ...c }] : [] })
+  const pinesRuta: Pin3D[] = paradas.filter((x, i) => paradas.findIndex(y => y.n === x.n) === i).map((x, i) => ({ id: `c-${x.n}`, lat: x.lat, lng: x.lng, z: 20 - i, contenido: ancha ? <Chincheta>{x.n}</Chincheta> : <Numero title={x.n}>{i + 1}</Numero> }))
+  const destino = paradas[0] ?? destinoPorNombre(pais) ?? { lat: 20, lng: 0 }, origen = destinoPorNombre(salida)
+  const todo: Enfoque = { clave: `ruta-${ruta?.id}-${paradas.length}`, puntos: paradas.length ? paradas : [destino], zoom: 8.5, inclinacion: ancha ? 48 : 25, rumbo: ancha ? -12 : 0 }
+  const opciones = (e: Eleccion, zoom: number, si: LatLng | null, rotulo: (o: Opcion) => string) => {
+    const con = e.opciones.flatMap(o => { const c = punto(o); return c ? [{ o, c }] : [] }), actual = elegida(e, m)
+    return {
+      enfoque: { clave: `e-${e.id}`, puntos: con.length ? con.map(x => x.c) : [si ?? destino], zoom, inclinacion: 62, rumbo: 25, giro: true },
+      pines: con.map(({ o, c }): Pin3D => ({ id: o.id, ...c, z: o === actual ? 9 : 1, pulsable: true, contenido: <Chincheta activa={o === actual}>{rotulo(o)}</Chincheta> })),
+      linea: [],
+    }
+  }
+  if (!paso) return { enfoque: { clave: `portada-${paradas.length > 0}`, puntos: [destino], zoom: ancha ? 2.9 : 1.9 }, pines: [{ id: 'destino', lat: destino.lat, lng: destino.lng, contenido: <Chincheta>{pais}</Chincheta> }], linea: paradas }
+  if (paso.fase === 'dormir') {
+    const b = p.bases.find(x => `dormir-${x.id}` === paso.id)!
+    return opciones(b, 12.6, ciudades.get(nombreCiudad(b.lugar)) ?? null, o => o.precio === null ? o.titulo : euros(o.precio))
+  }
+  if (paso.fase === 'planes') {
+    const d = p.dias.find(x => x.bloques.some(b => `plan-${b.id}` === paso.id))!, b = d.bloques.find(x => `plan-${x.id}` === paso.id)!
+    const cama = p.bases.find(x => x.desde <= d.fecha && d.fecha <= x.hasta)
+    return opciones(b, 11.8, cama ? ciudades.get(nombreCiudad(cama.lugar)) ?? null : null, o => o.titulo.length > 26 ? `${o.titulo.slice(0, 25).trim()}…` : o.titulo)
+  }
+  if (dia) {
+    const d = queda.dias.find(x => x.fecha === dia)!
+    const sitios = numerar(recorrido(queda, d).tramos).flatMap(t => t.punto && t.n ? [{ n: t.n, titulo: t.bloque.opciones[0].titulo, ...t.punto }] : [])
+    if (sitios.length) return { enfoque: { clave: `d-${dia}-${sitios.length}`, puntos: sitios, zoom: 13.2, inclinacion: ancha ? 55 : 40, rumbo: 15 }, pines: sitios.map((x): Pin3D => ({ id: `${dia}-${x.n}`, lat: x.lat, lng: x.lng, z: 20 - x.n, contenido: <Numero title={x.titulo}>{x.n}</Numero> })), linea: sitios }
+  }
+  if ((paso.id === 'fechas' || paso.id === 'vuelos') && origen) {
+    return { enfoque: { clave: 'vuelo', puntos: [origen, destino], zoom: 2.4 }, pines: [{ id: 'origen', lat: origen.lat, lng: origen.lng, contenido: <Chincheta activa={false}>{origen.nombre}</Chincheta> }, { id: 'destino', lat: destino.lat, lng: destino.lng, contenido: <Chincheta>{pais}</Chincheta> }], linea: [origen, destino] }
+  }
+  return { enfoque: todo, pines: pinesRuta, linea: paradas }
 }

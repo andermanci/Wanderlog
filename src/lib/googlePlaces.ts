@@ -53,6 +53,14 @@ interface SearchOptions {
   details?: boolean
 }
 
+/** La foto de un sitio del que ya se sabe el place_id (URL de Google: hay que copiarla). */
+export async function placePhoto(placeId: string): Promise<string | null> {
+  const lib = await loadPlaces()
+  const p = new lib.Place({ id: placeId })
+  await p.fetchFields({ fields: ['photos'] })
+  return (p.photos?.[0] as unknown as { getURI?: (o: { maxWidthPx: number }) => string })?.getURI?.({ maxWidthPx: 1000 }) ?? null
+}
+
 /** Places Text Search. Cada llamada es una consulta facturable: quien la use debe cachearla. */
 export async function searchPlaces(query: string, { bias, max = 8, photos, details }: SearchOptions = {}): Promise<PlaceHit[]> {
   const lib = await loadPlaces()

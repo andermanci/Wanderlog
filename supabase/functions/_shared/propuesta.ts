@@ -20,6 +20,8 @@ export interface Opcion {
   gente: string
   /** El sitio famoso al que se parece, si este es la versión con menos gente. */
   en_vez_de: string
+  /** Fotos ya listas para enseñar (Booking, Wikimedia). Si no hay, el panel busca la del sitio. */
+  fotos: string[]
 }
 /** Algo que se elige: un hotel, un vuelo, qué hacer una tarde. La primera opción es la recomendada. */
 export interface Eleccion { id: string; opciones: Opcion[] }
@@ -36,7 +38,7 @@ export interface Bloque extends Eleccion {
 export interface Dia { fecha: string; titulo: string; zona: string; resumen: string; plan_b: string; bloques: Bloque[] }
 export interface Base extends Eleccion { lugar: string; desde: string; hasta: string; porque: string }
 export interface Transporte extends Eleccion { titulo: string }
-export interface Ruta { id: string; nombre: string; resumen: string; noches: { lugar: string; noches: number }[]; a_favor: string[]; en_contra: string[]; coste: number | null }
+export interface Ruta { id: string; nombre: string; resumen: string; noches: { lugar: string; noches: number; lat: number | null; lng: number | null }[]; a_favor: string[]; en_contra: string[]; coste: number | null }
 export interface Fechas { id: string; desde: string; hasta: string; coste: number | null; nota: string }
 export interface Ajuste { id: string; titulo: string; detalle: string; diferencia: number | null }
 export interface Aviso { nivel: 'grave' | 'leve'; fecha: string | null; texto: string }
@@ -87,6 +89,8 @@ const textos = (x: unknown, n: number, max: number) => lista(x, n).map(t => text
 const num = (x: unknown, min: number, max: number) => typeof x === 'number' && Number.isFinite(x) && x >= min && x <= max ? x : null
 const euros = (x: unknown, min = 0) => { const n = num(x, min, 1e6); return n === null ? null : Math.round(n * 100) / 100 }
 const enlace = (x: unknown) => typeof x === 'string' && /^https?:\/\/[^\s]+$/i.test(x.trim()) && x.length <= 2000 ? x.trim() : null
+/** Solo de sitios que sirven fotos: lo demás no se pinta. */
+const foto = (x: unknown) => { const u = enlace(x); return u && /^https:\/\/([a-z0-9-]+\.bstatic\.com|upload\.wikimedia\.org)\//i.test(u) ? u : null }
 export const esFecha = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`))
 const hora = (x: unknown) => { const m = typeof x === 'string' ? /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(x.trim()) : null; return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null }
 export const masDias = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
@@ -98,6 +102,7 @@ function opciones(x: unknown): Opcion[] {
       id: `o${i + 1}`, titulo: texto(o.titulo, 160), detalle: texto(o.detalle, 1200), porque: texto(o.porque, 500), precio: euros(o.precio),
       enlace: enlace(o.enlace), lat: sitio ? lat : null, lng: sitio ? lng : null, place_id: texto(o.place_id, 300) || null,
       gente: texto(o.gente, 300), en_vez_de: texto(o.en_vez_de, 120),
+      fotos: lista(o.fotos, 5).map(foto).filter((u): u is string => u !== null),
     }
   }).filter(o => o.titulo)
 }
@@ -126,7 +131,10 @@ export function limpiarPropuesta(x: unknown): Propuesta {
       const r = obj(v)
       return {
         id: `r${i + 1}`, nombre: texto(r.nombre, 120), resumen: texto(r.resumen, 600),
-        noches: lista(r.noches, 20).map(n => ({ lugar: texto(obj(n).lugar, 80), noches: num(obj(n).noches, 0, 60) ?? 0 })).filter(n => n.lugar),
+        noches: lista(r.noches, 20).map(n => {
+          const lat = num(obj(n).lat, -90, 90), lng = num(obj(n).lng, -180, 180), sitio = lat !== null && lng !== null
+          return { lugar: texto(obj(n).lugar, 80), noches: num(obj(n).noches, 0, 60) ?? 0, lat: sitio ? lat : null, lng: sitio ? lng : null }
+        }).filter(n => n.lugar),
         a_favor: textos(r.a_favor, 6, 250), en_contra: textos(r.en_contra, 6, 250), coste: euros(r.coste),
       }
     }).filter(r => r.nombre),
@@ -215,6 +223,9 @@ const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', '
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 export const fechaTexto = (f: string) => `${DIAS[new Date(`${f}T00:00:00Z`).getUTCDay()]} ${Number(f.slice(8))} de ${MESES[Number(f.slice(5, 7)) - 1]}`
 
+/** Los comentarios que no son de una cosa concreta, sino de un paso entero. */
+export const NOTAS_PASO = { 'paso-claves': 'Sobre lo que has descubierto', 'paso-ruta': 'Sobre la ruta', 'paso-fechas': 'Sobre las fechas', 'paso-ideas': 'Sobre las ideas' } as const
+
 /** Lo que ha cambiado respecto a lo recomendado, una línea por cosa. */
 export function cambios(p: Propuesta, m: Marcas): string[] {
   const out: string[] = []
@@ -227,6 +238,8 @@ export function cambios(p: Propuesta, m: Marcas): string[] {
   const ruta = p.rutas.find(r => r.id === m.ruta), f = p.fechas.find(x => x.id === m.fechas)
   if (ruta && ruta !== p.rutas[0]) out.push(`RUTA: prefiero «${ruta.nombre}» en vez de «${p.rutas[0].nombre}».`)
   if (f && f !== p.fechas[0]) out.push(`FECHAS: prefiero del ${f.desde} al ${f.hasta}, en vez de del ${p.fechas[0].desde} al ${p.fechas[0].hasta}.`)
+  const paso = (k: keyof typeof NOTAS_PASO) => { const n = m.notas[k]?.trim(); if (n) out.push(`${NOTAS_PASO[k]}: ${n}`) }
+  paso('paso-claves'); paso('paso-ruta'); paso('paso-fechas')
   for (const t of p.transportes) linea(t, t.titulo)
   for (const b of p.bases) linea(b, `Alojamiento en ${b.lugar}`)
   for (const d of p.dias) {
@@ -235,6 +248,7 @@ export function cambios(p: Propuesta, m: Marcas): string[] {
     if (nota) out.push(`${fechaTexto(d.fecha)}, el día entero: ${nota}`)
   }
   for (const a of p.ajustes) if (m.ajustes.includes(a.id)) out.push(`APLICA la idea «${a.titulo}».`)
+  paso('paso-ideas')
   for (const q of p.preguntas) { const r = m.preguntas[q.id]?.trim(); if (r) out.push(`A tu pregunta «${q.pregunta}»: ${r}`) }
   if (m.general.trim()) out.push(`En general: ${m.general.trim()}`)
   return out

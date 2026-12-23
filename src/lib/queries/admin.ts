@@ -410,6 +410,8 @@ export function useProposal(requestId: string | undefined) {
   return useQuery({
     queryKey: adminKeys.propuesta(requestId ?? ''),
     enabled: !!requestId,
+    // Se vuelve del chat de Claude esperando ver la versión que acaba de guardar.
+    staleTime: 0, refetchOnWindowFocus: 'always',
     // Mientras Claude la prepara, los días van llegando.
     refetchInterval: q => q.state.data && !q.state.data.lista_at ? 20_000 : false,
     queryFn: async (): Promise<AdminProposal | null> => {

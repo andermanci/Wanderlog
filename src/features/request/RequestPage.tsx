@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Clock, Send } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, Clock, Send } from 'lucide-react'
 import { Button, IconButton, Notice } from '@/design'
 import { FALLBACK_COVERS } from '@/lib/coverFallbacks'
 import { MARCA } from '@/lib/marca'
@@ -56,6 +56,8 @@ export function RequestPage() {
   const [web, setWeb] = useState('')                 // campo trampa: solo lo rellenan los robots
   const titulo = useRef<HTMLHeadingElement>(null)
   const cuerpo = useRef<HTMLDivElement>(null)
+  const pie = useRef<HTMLElement>(null)
+  const [hayMas, setHayMas] = useState(false)
   const hoy = hoyLocal()
 
   // El paso va en la dirección para que «atrás» en el móvil vuelva a la pregunta
@@ -156,6 +158,15 @@ export function RequestPage() {
 
   const portada = momento === 'portada'
   useColorBarra(colorArriba(escena), portada)
+
+  // En el ordenador el panel puede parecer terminado sin estarlo: mientras el botón no se vea, se avisa.
+  useEffect(() => {
+    if (!ancha || !pie.current) return
+    const o = new IntersectionObserver(([e]) => setHayMas(!e.isIntersecting), { threshold: 0.6 })
+    o.observe(pie.current)
+    return () => { o.disconnect(); setHayMas(false) }
+  }, [ancha, momento])
+
   const claro = !EN_GLOBO.includes(momento) && momento !== 'comida' && !sinEscena
 
   return (
@@ -208,7 +219,7 @@ export function RequestPage() {
             <div className="flex-1"><Ruta actual={indice + 1} total={PASOS.length} /></div>
             <span className="w-11 text-right text-sm tabular-nums text-muted-foreground" aria-hidden="true">{indice + 1}/{PASOS.length}</span>
           </header>
-          <div ref={cuerpo} className="flex-1 px-5 pb-8 pt-3 lg:overflow-y-auto lg:px-8">
+          <div ref={cuerpo} className="flex-1 px-5 pb-4 pt-3 lg:overflow-y-auto lg:px-8">
             <div key={momento} className="animate-rise">
               <h1 ref={titulo} tabIndex={-1} className="font-serif text-[2rem] font-medium leading-[1.08] tracking-tight outline-none lg:text-4xl">{TITULOS[momento].titulo}</h1>
               <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">{TITULOS[momento].nota}</p>
@@ -223,15 +234,24 @@ export function RequestPage() {
                 </div>
               )}
             </div>
+            {/* El botón va al final y no fijo: siempre a la vista, se pulsaba sin ver que había más preguntas debajo. */}
+            <footer ref={pie} className="pt-8">
+              <p role="alert" className={cn('text-sm font-medium text-destructive', error && 'mb-2.5')}>{error}</p>
+              <Button type="submit" variant="primary" size="lg" block loading={enviando} className="mb-3.5">
+                {momento === 'contacto' ? <>Enviar solicitud{!enviando && <Send aria-hidden="true" />}</> : <>Seguir<ArrowRight aria-hidden="true" /></>}
+              </Button>
+              <div className="pb-safe" />
+            </footer>
           </div>
-          {/* En el móvil el botón va al final y no fijo: siempre a la vista, se pulsaba sin ver que había más preguntas debajo. */}
-          <footer className={cn('px-5 lg:px-8', ancha && 'bar-glass sticky bottom-0 rounded-b-3xl border-t border-border pt-3.5')}>
-            <p role="alert" className={cn('text-sm font-medium text-destructive', error && 'mb-2.5')}>{error}</p>
-            <Button type="submit" variant="primary" size="lg" block loading={enviando} className="mb-3.5">
-              {momento === 'contacto' ? <>Enviar solicitud{!enviando && <Send aria-hidden="true" />}</> : <>Seguir<ArrowRight aria-hidden="true" /></>}
-            </Button>
-            <div className="pb-safe" />
-          </footer>
+          {hayMas && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center rounded-b-3xl bg-linear-to-t from-background via-background/85 to-transparent pb-4 pt-12" aria-hidden="true">
+              <button
+                type="button" tabIndex={-1}
+                className="pointer-events-auto flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium shadow-sm"
+                onClick={() => cuerpo.current?.scrollBy({ top: cuerpo.current.clientHeight * 0.7, behavior: 'smooth' })}
+              >Hay más abajo<ArrowDown className="size-4" /></button>
+            </div>
+          )}
         </form>
       )}
 
