@@ -13,7 +13,7 @@ import { registrarUso } from '../_shared/usage.ts'
 import { textoDestino, textoFechas, textoGrupo, textoPresupuesto, type Contestado } from '../_shared/tripRequest.ts'
 import { textoParaClaude, textoMarcado, textoRespuesta } from '../_shared/encargo.ts'
 import { juntar, limpiarMarcas, limpiarPropuesta, TIPOS_BLOQUE, type Accion, type Propuesta } from '../_shared/propuesta.ts'
-import { comprobarTodo, contexto, type Horario } from '../_shared/ruta.ts'
+import { comprobarTodo, contexto, situar, type Horario } from '../_shared/ruta.ts'
 
 export interface Ctx { db: SupabaseClient; userId: string; token: string }
 type Args = Record<string, unknown>
@@ -1290,7 +1290,7 @@ export const TOOLS: Tool[] = [
           bloques: {
             type: 'array', maxItems: 16, description: 'En orden.',
             items: obj({
-              tipo: { type: 'string', enum: [...TIPOS_BLOQUE], description: 'En traslado y vuelo, las coordenadas son las de LLEGADA.' },
+              tipo: { type: 'string', enum: [...TIPOS_BLOQUE], description: 'En traslado y vuelo, las coordenadas son las de LLEGADA. En comida, siempre un sitio concreto con place_id y coordenadas, también en las alternativas.' },
               hora: { type: 'string', description: 'HH:MM, hora local.' }, minutos: { type: 'number', description: 'Lo que dura de verdad, con colas.' },
               fija: { type: 'boolean', description: 'true si no se puede mover: entrada con hora, atardecer, apertura.' },
               traslado: { type: 'number', description: 'Minutos reales desde lo anterior, si los has comprobado. Si no, se estiman.' },
@@ -1324,7 +1324,9 @@ export const TOOLS: Tool[] = [
       const pedidos = Array.isArray(a.dias) ? a.dias.length : 0
       const entran = pedidos ? (a.dias as Fila[]).filter(d => p.dias.some(x => x.fecha === d?.fecha)).length : 0
       const quiereTerminar = a.terminada === true
-      p.avisos = comprobarTodo(p, contexto(s.answers), await horariosDe(c, p))
+      const horarios = await horariosDe(c, p)
+      situar(p, horarios)
+      p.avisos = comprobarTodo(p, contexto(s.answers), horarios)
       p.motivo_avisos = typeof a.motivo_avisos === 'string' ? a.motivo_avisos.trim().slice(0, 2000) : ''
       const graves = p.avisos.filter(x => x.nivel === 'grave')
       const falta = [

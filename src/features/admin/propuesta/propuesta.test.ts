@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cambios, juntar, limpiarPropuesta, limpiarMarcas, obligaARehacer, QUITAR, SIN_MARCAS, total } from '../../../../supabase/functions/_shared/propuesta'
-import { comprobar, mejorOrden, type Contexto, type Horario } from '../../../../supabase/functions/_shared/ruta'
+import { comprobar, comprobarTodo, mejorOrden, situar, type Contexto, type Horario } from '../../../../supabase/functions/_shared/ruta'
 import { textoMarcado, textoRespuesta } from '../../../../supabase/functions/_shared/encargo'
 
 // Nueva York, con el hotel en Midtown.
@@ -59,6 +59,18 @@ describe('comprobar el recorrido', () => {
     expect(graves(buena, ctx, h({ periodos: [{ dia: 0, abre: 0 }] }))).toEqual([])
     expect(graves(buena, ctx, h({ cerrado: true }))[0]).toContain('por cerrado')
     expect(graves(buena, ctx, h({ sitio: { lat: 41, lng: -74 } }))[0]).toContain('coordenadas')
+  })
+  it('un sitio para comer sin ubicación es un fallo, también como alternativa, y la ficha de Google lo sitúa', () => {
+    const comer = (...opciones: unknown[]) => limpiarPropuesta(con([buena.dias[0], buena.dias[1], dia('2027-05-06', [bl('brooklyn', '09:00'), { tipo: 'comida', hora: '10:45', minutos: 60, opciones }, bl('dumbo', '12:00')])]))
+    const faltan = (p: ReturnType<typeof comer>) => comprobarTodo(p, ctx).filter(a => a.nivel === 'grave' && a.texto.includes('no tiene ubicación')).map(a => a.texto)
+    const bien = { titulo: 'Bien', lat: S.dumbo[0], lng: S.dumbo[1] }
+    expect(faltan(comer(bien))).toEqual([])
+    expect(faltan(comer({ titulo: 'Por el centro' }))).toHaveLength(1)
+    expect(faltan(comer(bien, { titulo: 'Otro' }))[0]).toContain('Si se elige «Otro»')
+    const p = comer({ titulo: 'Con ficha', place_id: 'p-x' })
+    situar(p, new Map([['p-x', { cerrado: false, periodos: [], sitio: { lat: S.dumbo[0], lng: S.dumbo[1] } }]]))
+    expect(p.dias[2].bloques[1].opciones[0]).toMatchObject({ lat: S.dumbo[0], lng: S.dumbo[1] })
+    expect(faltan(p)).toEqual([])
   })
   it('mejorOrden no mueve lo fijo', () => {
     const x = (n: string, lng: number, fijo = false) => ({ n, punto: { lat: 0, lng }, fijo })

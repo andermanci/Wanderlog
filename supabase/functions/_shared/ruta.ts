@@ -91,6 +91,17 @@ export function contexto(r: Contestado): Contexto {
 const MAX_VISITAS: Record<string, number> = { tranquilo: 3, equilibrado: 5, intenso: 8 }
 const MAX_A_PIE: Record<string, number> = { poco: 4, normal: 8, mucho: 15 }
 
+/** Pone las coordenadas de lo que solo trae su ficha de Google. */
+export function situar(p: Propuesta, horarios: Map<string, Horario>): void {
+  for (const b of p.dias.flatMap(d => d.bloques)) {
+    if (seMueve(b)) continue
+    for (const o of b.opciones) {
+      const s = o.place_id && !sitio(o) ? horarios.get(o.place_id)?.sitio : undefined
+      if (s) { o.lat = s.lat; o.lng = s.lng }
+    }
+  }
+}
+
 export function comprobar(p: Propuesta, c: Contexto, horarios: Map<string, Horario> = new Map()): Aviso[] {
   const out: Aviso[] = []
   const di = (nivel: Aviso['nivel'], fecha: string | null, texto: string) => { out.push({ nivel, fecha, texto }) }
@@ -138,6 +149,7 @@ export function comprobar(p: Propuesta, c: Contexto, horarios: Map<string, Horar
       reloj = b.tipo === 'vuelo' ? null : empieza === null ? null : empieza + (b.minutos ?? 0)
 
       if (b.tipo === 'visita' && !t.punto) di('leve', d.fecha, `«${o.titulo}» no tiene ubicación, así que no se puede comprobar su recorrido.`)
+      if (b.tipo === 'comida' && !t.punto) di('grave', d.fecha, `«${o.titulo}» no tiene ubicación. Elige un sitio concreto y búscalo con buscar_lugar: hacen falta su place_id y sus coordenadas.`)
       const g = o.place_id ? horarios.get(o.place_id) : undefined
       if (g && !seMueve(b)) {
         if (g.cerrado) di('grave', d.fecha, `Google da «${o.titulo}» por cerrado, de forma temporal o definitiva.`)
