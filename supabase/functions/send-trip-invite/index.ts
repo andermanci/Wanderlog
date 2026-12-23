@@ -18,13 +18,11 @@
 //   supabase secrets set APP_URL=https://tu-dominio
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts'
+import { enviarCorreo, escapeHtml, hayCorreo } from '../_shared/mail.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-const GMAIL_USER = Deno.env.get('GMAIL_USER') ?? ''
-const GMAIL_APP_PASSWORD = Deno.env.get('GMAIL_APP_PASSWORD') ?? ''
 const APP_URL = Deno.env.get('APP_URL') ?? ''
 
 const corsHeaders = {
@@ -43,9 +41,6 @@ function json(body: unknown, status = 200): Response {
 // Reenviar el mismo correo una y otra vez es spam (y Gmail lo nota): se deja
 // un minuto de margen, suficiente para que un doble clic no mande dos.
 const RESEND_COOLDOWN_MS = 60 * 1000
-
-const escapeHtml = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 // "12 – 22 de mayo de 2026" / "12 de mayo – 3 de junio de 2026"
 function formatRange(start: string, end: string): string {
@@ -130,9 +125,8 @@ function buildText(o: { inviter: string; trip: Trip; url: string }): string {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
-  let client: SMTPClient | null = null
   try {
-    if (!GMAIL_USER || !GMAIL_APP_PASSWORD) {
+    if (!hayCorreo()) {
       return json({ error: 'Falta GMAIL_USER / GMAIL_APP_PASSWORD' }, 500)
     }
 
@@ -185,22 +179,12 @@ Deno.serve(async (req) => {
     if (!base) return json({ error: 'Falta APP_URL' }, 500)
     const url = `${base}/invite/${collab.invite_token}`
 
-    client = new SMTPClient({
-      connection: {
-        hostname: 'smtp.gmail.com',
-        port: 465,
-        tls: true,
-        auth: { username: GMAIL_USER, password: GMAIL_APP_PASSWORD },
-      },
-    })
-
-    await client.send({
-      from: `Wanderlog <${GMAIL_USER}>`,
+    await enviarCorreo({
       to: collab.email,
       // Responder al correo escribe a quien invita, no a un buzón muerto.
       replyTo: inviter?.email || undefined,
       subject: `${inviterName} te invita a "${trip.name}" en Wanderlog`,
-      content: buildText({ inviter: inviterName, trip: trip as Trip, url }),
+      text: buildText({ inviter: inviterName, trip: trip as Trip, url }),
       html: buildHtml({
         inviter: inviterName,
         trip: trip as Trip,
@@ -218,9 +202,5 @@ Deno.serve(async (req) => {
   } catch (e) {
     console.error('[send-trip-invite]', e)
     return json({ error: e instanceof Error ? e.message : 'Error enviando la invitación' }, 500)
-  } finally {
-    // Ojo: close() no siempre devuelve promesa, así que un `.catch()` encadenado
-    // revienta AQUÍ y se lleva por delante la respuesta (500 sin cuerpo).
-    try { await client?.close() } catch { /* la conexión ya se cerró sola */ }
   }
 })

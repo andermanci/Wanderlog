@@ -1,3 +1,5 @@
+import type { Contestado } from '../../supabase/functions/_shared/tripRequest'
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 // Una ciudad de un día del itinerario (itinerary_days.cities, ver 045). El
@@ -1040,6 +1042,22 @@ export type Database = {
         Args: { p_limit?: number; p_offset?: number }
         Returns: AdminAuditRow[]
       }
+      admin_requests: {
+        Args: { p_status?: string | null; p_limit?: number; p_offset?: number }
+        Returns: AdminRequestRow[]
+      }
+      admin_request: {
+        Args: { p_id: string }
+        Returns: AdminRequest[]
+      }
+      admin_request_update: {
+        Args: { p_id: string; p_status?: RequestStatus; p_notas?: string; p_trip?: string }
+        Returns: undefined
+      }
+      admin_request_delete: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
       admin_users: {
         Args: { p_q?: string | null; p_limit?: number; p_offset?: number; p_user?: string }
         Returns: AdminUserRow[]
@@ -1206,6 +1224,37 @@ export interface AdminAuditRow {
   detail: Record<string, unknown>
   at: string
   total_count: number
+}
+
+// Solicitudes de viaje (068). `answers` son las respuestas sin datos de contacto.
+export type RequestStatus = 'nueva' | 'aceptada' | 'en_revision' | 'entregada' | 'descartada'
+
+export interface AdminRequestRow {
+  id: string
+  nombre: string
+  correo: string | null
+  answers: Contestado
+  status: RequestStatus
+  trip_id: string | null
+  created_at: string
+  total_count: number
+}
+
+export interface AdminRequest {
+  id: string
+  nombre: string
+  correo: string | null
+  telefono: string | null
+  answers: Contestado
+  status: RequestStatus
+  accepted_at: string | null
+  trip_id: string | null
+  trip_name: string | null
+  notas: string | null
+  salud_at: string | null
+  avisada_at: string | null
+  created_at: string
+  updated_at: string
 }
 
 export interface AdminUserRow {

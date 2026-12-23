@@ -28,6 +28,7 @@ const page = <T extends Record<string, unknown>, K extends keyof T>(load: () => 
 
 const PrivacidadPage = page(() => import('@/features/auth/PrivacidadPage'), 'PrivacidadPage')
 const InvitePage = page(() => import('@/features/auth/InvitePage'), 'InvitePage')
+const RequestPage = page(() => import('@/features/request/RequestPage'), 'RequestPage')
 const ConsentPage = page(() => import('@/features/auth/ConsentPage'), 'ConsentPage')
 const RevolutCallback = page(() => import('@/features/money/RevolutCallback'), 'RevolutCallback')
 const TripsHome = page(() => import('@/features/trips/TripsHome'), 'TripsHome')
@@ -55,6 +56,8 @@ const AdminTripsPage = page(() => import('@/features/admin/AdminTrips'), 'AdminT
 const AdminTripDetailPage = page(() => import('@/features/admin/AdminTripDetail'), 'AdminTripDetailPage')
 const AdminVisitsPage = page(() => import('@/features/admin/AdminVisits'), 'AdminVisitsPage')
 const AdminEventsPage = page(() => import('@/features/admin/AdminEvents'), 'AdminEventsPage')
+const AdminRequestsPage = page(() => import('@/features/admin/AdminRequests'), 'AdminRequestsPage')
+const AdminRequestDetailPage = page(() => import('@/features/admin/AdminRequestDetail'), 'AdminRequestDetailPage')
 const AdminAuditPage = page(() => import('@/features/admin/AdminAudit'), 'AdminAuditPage')
 
 // Rutas de la interfaz anterior que ahora viven dentro del Plan. Se conservan
@@ -170,6 +173,8 @@ export default function App() {
           {/* Invitación a un viaje: pública a propósito, para que quien
               todavía no tiene cuenta vea a qué le invitan antes de crearla. */}
           <Route path="/invite/:token" element={<InvitePage />} />
+          {/* Solicitud de un viaje a medida: pública, sin cuenta. */}
+          <Route path="/solicitar" element={<RequestPage />} />
           {/* Permiso para una aplicación externa (el conector de Claude). Supabase
               Auth manda aquí; si no hay sesión, la propia página lleva al acceso. */}
           <Route path="/oauth/consent" element={<ConsentPage />} />
@@ -186,6 +191,8 @@ export default function App() {
             <Route element={<AdminRoute />}>
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<AdminOverviewPage />} />
+                <Route path="solicitudes" element={<AdminRequestsPage />} />
+                <Route path="solicitudes/:requestId" element={<AdminRequestDetailPage />} />
                 <Route path="usuarios" element={<AdminUsersPage />} />
                 <Route path="usuarios/:userId" element={<AdminUserDetailPage />} />
                 <Route path="viajes" element={<AdminTripsPage />} />

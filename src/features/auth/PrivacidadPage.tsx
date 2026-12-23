@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Card, Page, Section, Stack } from '@/design'
+import { MARCA } from '@/lib/marca'
 
 // Página de privacidad. Existe porque desde la migración 051 se mide el
 // tráfico, y medir a personas sin decirlo en ninguna parte no se hace.
@@ -7,7 +8,7 @@ import { Card, Page, Section, Stack } from '@/design'
 // Es pública a propósito (no cuelga de ProtectedRoute): quien todavía no tiene
 // cuenta también es medido en la pantalla de acceso y en las invitaciones.
 //
-// Si cambian los plazos de retención (migración 054), hay que cambiarlos aquí.
+// Si cambian los plazos de retención (migraciones 054 y 068), hay que cambiarlos aquí.
 
 function Apartado({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -43,6 +44,30 @@ export function PrivacidadPage() {
                 documentos, ni tus fotos, ni tus importes
               </strong>
               : esos campos ni siquiera se envían al panel de administración.
+            </p>
+          </Apartado>
+
+          <Apartado titulo="Si nos pides un viaje a medida">
+            <p>
+              El formulario guarda lo que contestas y tus datos de contacto. Se usan solo
+              para preparar tu propuesta y tu viaje, y para contestarte. Lo lee quien
+              administra {MARCA}, que además recibe un aviso por correo con el destino, las
+              fechas, el grupo, el presupuesto y tu contacto.
+            </p>
+            <p>
+              <strong>Alergias, dietas y movilidad</strong> pueden ser datos de salud: solo se
+              guardan si das permiso aparte, y no van en ese aviso.
+            </p>
+            <p>
+              Si aceptamos tu solicitud, preparamos el viaje con ayuda de Claude, la
+              inteligencia artificial de Anthropic. Recibe tus respuestas, incluidas las de
+              salud si las has dado, pero <strong>no tu nombre, tu correo ni tu teléfono</strong>{' '}
+              (salvo que los escribas tú en un texto libre).
+            </p>
+            <p>
+              Mientras rellenas el formulario, el borrador se queda en tu dispositivo. En el
+              último paso, Cloudflare Turnstile comprueba que no eres un robot; para eso
+              recibe tu dirección IP y datos de tu navegador.
             </p>
           </Apartado>
 
@@ -84,6 +109,7 @@ export function PrivacidadPage() {
             <ul className="list-disc space-y-1 pl-5">
               <li>Las visitas se borran solas a los <strong>90 días</strong>.</li>
               <li>El uso de las funciones, al <strong>año</strong>.</li>
+              <li>Las solicitudes de viaje, a los <strong>12 meses</strong> del último cambio, o antes si lo pides.</li>
               <li>Tus viajes se conservan mientras tengas la cuenta.</li>
             </ul>
             <p>
@@ -111,7 +137,9 @@ export function PrivacidadPage() {
               <li><strong>Supabase</strong> — base de datos, acceso y almacenamiento de ficheros.</li>
               <li><strong>Cloudflare R2</strong> — el audio de las audioguías, alojado en Europa.</li>
               <li><strong>Netlify</strong> — servir la web.</li>
-              <li><strong>Google</strong> — inicio de sesión, mapas y la voz de las audioguías.</li>
+              <li><strong>Google</strong> — inicio de sesión, mapas, la voz de las audioguías y el envío de correos.</li>
+              <li><strong>Cloudflare Turnstile</strong> — antispam del formulario de viajes a medida.</li>
+              <li><strong>Anthropic</strong> — la inteligencia artificial con la que se preparan los viajes a medida.</li>
             </ul>
           </Apartado>
 

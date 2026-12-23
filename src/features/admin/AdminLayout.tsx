@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { ArrowLeft, Shield } from 'lucide-react'
-import { Button } from '@/design'
+import { Badge, Button } from '@/design'
+import { useNewRequests } from '@/lib/queries/admin'
 import { cn } from '@/lib/utils'
 
 // Layout propio, no el armazón de la app. El armazón arrastra la navegación de
@@ -9,6 +10,7 @@ import { cn } from '@/lib/utils'
 
 const SECCIONES = [
   { to: '/admin', label: 'Resumen', end: true },
+  { to: '/admin/solicitudes', label: 'Solicitudes' },
   { to: '/admin/usuarios', label: 'Usuarios' },
   { to: '/admin/viajes', label: 'Viajes' },
   { to: '/admin/visitas', label: 'Visitas' },
@@ -17,6 +19,7 @@ const SECCIONES = [
 ]
 
 export function AdminLayout() {
+  const { data: nuevas = 0 } = useNewRequests()
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <header data-shell className="bar-glass sticky top-0 z-30 border-b border-border pt-safe">
@@ -36,7 +39,7 @@ export function AdminLayout() {
             </Button>
           </div>
 
-          {/* Scroll horizontal en móvil: seis secciones no caben, y partirlas
+          {/* Scroll horizontal en móvil: siete secciones no caben, y partirlas
               en dos filas descoloca la cabecera al cambiar de pestaña. */}
           <nav className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label="Secciones de administración">
             {SECCIONES.map(({ to, label, end }) => (
@@ -52,6 +55,9 @@ export function AdminLayout() {
                 )}
               >
                 {label}
+                {to === '/admin/solicitudes' && nuevas > 0 && (
+                  <Badge tone="primary" solid className="ml-1.5 h-5 px-1.5 tabular-nums">{nuevas}<span className="sr-only"> sin leer</span></Badge>
+                )}
               </NavLink>
             ))}
           </nav>

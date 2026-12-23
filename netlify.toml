@@ -28,6 +28,11 @@
   # día alguien la incrusta por error, el build FALLA en vez de publicarla.
   # Es la red de seguridad, no un descuido.
 
+# La rama `demo` (demo--ajviajes.netlify.app) usa la base de datos de verdad:
+# el formulario de viajes a medida va allí en modo prueba y no envía nada.
+[context.demo.environment]
+  VITE_SOLICITUD_PRUEBA = "1"
+
 # Analítica propia. Estas declaraciones se resuelven ANTES que los redirects,
 # así que /api/track no cae en el index.html de la regla SPA de abajo.
 [[edge_functions]]

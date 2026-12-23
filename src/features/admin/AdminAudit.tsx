@@ -15,6 +15,12 @@ const ACCIONES: Record<string, string> = {
   'user.suspend': 'Suspendió una cuenta',
   'user.unsuspend': 'Reactivó una cuenta',
   'user.limits': 'Cambió los permisos',
+  'request.aceptada': 'Aceptó una solicitud de viaje',
+  'request.descartada': 'Descartó una solicitud de viaje',
+  'request.en_revision': 'Puso una solicitud en revisión',
+  'request.entregada': 'Marcó una solicitud como entregada',
+  'request.nueva': 'Devolvió una solicitud a nuevas',
+  'request.delete': 'Borró una solicitud de viaje',
   'trip.transfer': 'Transfirió un viaje',
 }
 

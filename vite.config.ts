@@ -22,6 +22,9 @@ export default defineConfig({
         // reproductor de audioguías: si no estuviera sin conexión, cambiar de
         // parada dejaría de sonar justo cuando no hay cobertura.
         globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,webp,wav}'],
+        // La escena 3D de /solicitar es para clientes con conexión: quien usa la
+        // app para sus viajes no tiene por qué descargársela.
+        globIgnores: ['**/node_modules/**/*', '**/tierra-*.webp', '**/three-*.js', '**/Escena-*.js', '**/RequestPage-*.js'],
       },
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
@@ -66,6 +69,7 @@ export default defineConfig({
           if (!id.includes('node_modules')) return
           if (id.includes('@fullcalendar') || id.includes('ical.js')) return 'fullcalendar'
           if (id.includes('recharts') || id.includes('d3-')) return 'charts'
+          if (id.includes('/node_modules/three/')) return 'three'
           if (id.includes('maplibre-gl') || id.includes('react-map-gl')) return 'maps'
           // pdf.js + ZXing solo los usa el Wallet (detección de QR/códigos).
           if (id.includes('pdfjs-dist') || id.includes('@zxing')) return 'wallet-codes'

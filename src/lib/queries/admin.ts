@@ -6,6 +6,7 @@ import { useAuthStore } from '@/store/authStore'
 import type {
   AdminItineraryRow, AdminMetrics, AdminTripOverview, AdminTripRow,
   AdminUserRow, AdminUserTripRow, AdminEvents, DeleteUserPreviewRow,
+  AdminRequest, AdminRequestRow, RequestStatus,
 } from '@/types/database'
 import type { Resumen } from '@/lib/analytics/aggregate'
 
@@ -27,6 +28,9 @@ export const adminKeys = {
   visitas: (dias: number) => [...adminKeys.all, 'visitas', dias] as const,
   ultimaVista: () => [...adminKeys.all, 'ultimaVista'] as const,
   eventos: (dias: number) => [...adminKeys.all, 'eventos', dias] as const,
+  solicitudes: (estado: string, page: number) => [...adminKeys.all, 'solicitudes', estado, page] as const,
+  solicitudesNuevas: () => [...adminKeys.all, 'solicitudesNuevas'] as const,
+  solicitud: (id: string) => [...adminKeys.all, 'solicitud', id] as const,
   previoBorrado: (userId: string) => [...adminKeys.all, 'previoBorrado', userId] as const,
 }
 
@@ -320,6 +324,81 @@ export function useDeleteUser() {
     },
     onError: (e: unknown) => {
       toast.error(e instanceof Error ? e.message : 'No se pudo borrar la cuenta')
+    },
+  })
+}
+
+// --- Solicitudes de viaje ---
+
+export function useAdminRequests(estado: RequestStatus | '', page: number) {
+  return useQuery({
+    queryKey: adminKeys.solicitudes(estado, page),
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_requests', {
+        p_status: estado || null, p_limit: PAGINA, p_offset: page * PAGINA,
+      })
+      if (error) throw error
+      const filas = (data ?? []) as AdminRequestRow[]
+      return { filas, total: filas[0]?.total_count ?? 0 }
+    },
+  })
+}
+
+/** Cuántas están sin decidir: el número de la pestaña. */
+export function useNewRequests() {
+  return useQuery({
+    queryKey: adminKeys.solicitudesNuevas(),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_requests', { p_status: 'nueva', p_limit: 1 })
+      if (error) throw error
+      return (data as AdminRequestRow[])[0]?.total_count ?? 0
+    },
+  })
+}
+
+export function useAdminRequest(id: string | undefined) {
+  return useQuery({
+    queryKey: adminKeys.solicitud(id ?? ''),
+    enabled: !!id,
+    queryFn: async (): Promise<AdminRequest | null> => {
+      const { data, error } = await supabase.rpc('admin_request', { p_id: id! })
+      if (error) throw error
+      return (data as AdminRequest[])[0] ?? null
+    },
+  })
+}
+
+export function useUpdateRequest(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (cambio: { p_status?: RequestStatus; p_notas?: string; p_trip?: string }) => {
+      const { error } = await supabase.rpc('admin_request_update', { p_id: id, ...cambio })
+      if (error) throw error
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: adminKeys.all }),
+    onError: (e: unknown) => {
+      toast.error((e as { message?: string } | null)?.message || 'No se ha podido guardar')
+    },
+  })
+}
+
+export function useDeleteRequest(id: string) {
+  const qc = useQueryClient()
+  const navigate = useNavigate()
+  return useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc('admin_request_delete', { p_id: id })
+      if (error) throw error
+    },
+    onSuccess: () => {
+      navigate('/admin/solicitudes', { replace: true })
+      qc.removeQueries({ queryKey: adminKeys.solicitud(id) })
+      qc.invalidateQueries({ queryKey: adminKeys.all })
+      toast.success('Solicitud borrada')
+    },
+    onError: (e: unknown) => {
+      toast.error((e as { message?: string } | null)?.message || 'No se ha podido borrar')
     },
   })
 }
