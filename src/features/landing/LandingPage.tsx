@@ -16,7 +16,8 @@ import globoFijo from '@/assets/portada/portada-globo.webp'
 import islaDia from '@/assets/portada/portada-isla-dia.webp'
 import islaNoche from '@/assets/portada/portada-isla-noche.webp'
 import viajeJapon from '@/assets/portada/portada-viaje-japon.webp'
-import viajeItalia from '@/assets/portada/portada-viaje-italia.webp'
+import viajeBali from '@/assets/portada/portada-viaje-bali.webp'
+import viajeLondres from '@/assets/portada/portada-viaje-londres.webp'
 import mercado from '@/assets/portada/portada-mercado.webp'
 import fig1 from '@/assets/portada/portada-fig-1.webp'
 import fig2 from '@/assets/portada/portada-fig-2.webp'
@@ -227,28 +228,36 @@ export function LandingPage() {
 }
 
 // Viajes reales, contados con lo que hay en su plan: días y ciudades, en orden.
+// Tres maneras de viajar, no un recuento de viajes. Las rutas son de verdad.
 const VIAJES = [
-  { nombre: 'Japón', dias: 20, img: viajeJapon, fondo: 'from-[#f3b98a] to-[#fde8e4]', ruta: ['Tokio', 'Hakone', 'Takayama', 'Shirakawa-go', 'Kanazawa', 'Kioto', 'Nara', 'Hiroshima', 'Miyajima', 'Osaka', 'Kobe'] },
-  { nombre: 'Italia', dias: 16, img: viajeItalia, fondo: 'from-[#8cc7e8] to-[#fff0d2]', ruta: ['Niza', 'Mónaco', 'Lago de Como', 'Verona', 'Venecia', 'Bolonia', 'Florencia', 'Roma', 'Pisa', 'Cinque Terre'] },
+  { nombre: 'Londres', tipo: 'Una escapada', dias: 6, img: viajeLondres, fondo: 'from-[#a9cbe6] to-[#e6eef0]', texto: 'Una sola ciudad, bien aprovechada: lo imprescindible, y ratos para que cada uno haga lo suyo.' },
+  { nombre: 'Bali', tipo: 'Una isla sin prisa', dias: 21, img: viajeBali, fondo: 'from-[#9fdccb] to-[#eef6dc]', texto: 'Escala en Singapur, templos y arrozales en Ubud, y unos días de playa en Gili Air y Nusa Penida.' },
+  { nombre: 'Japón', tipo: 'Un país de punta a punta', dias: 20, img: viajeJapon, fondo: 'from-[#f3b98a] to-[#fde8e4]', texto: 'De Tokio a Kobe, con parada en los Alpes japoneses, Kioto, Hiroshima y Miyajima.' },
 ]
 
 function Viajes() {
   return (
     <section className="mx-auto max-w-6xl px-5 py-16 md:px-10 md:py-24">
-      <h2 className="title-hero">Viajes que ya hemos preparado</h2>
-      <p className="mt-4 max-w-lg text-lg leading-relaxed text-muted-foreground">Dos de los nuestros, etapa a etapa. El tuyo saldrá de lo que nos cuentes.</p>
-      <div className="mt-9 grid gap-5 md:grid-cols-2 md:gap-6">
+      <h2 className="title-hero max-w-3xl text-balance">Tres días o tres semanas, a tu manera</h2>
+      <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted-foreground">Cada viaje pide un ritmo distinto. Estas rutas son nuestras; la tuya saldrá de lo que nos cuentes.</p>
+      <ul className="mt-9 grid gap-4 lg:grid-cols-3 lg:gap-6">
         {VIAJES.map(v => (
-          <article key={v.nombre} className={cn('flex flex-col overflow-hidden rounded-3xl bg-linear-to-b text-[#2b1c14]', v.fondo)}>
-            <img src={v.img} alt="" loading="lazy" width={860} height={670} className="mx-auto w-full max-w-md px-4 pt-2" />
-            <div className="px-6 pb-7 md:px-8 md:pb-9">
-              <h3 className="font-serif text-4xl font-medium tracking-tight">{v.nombre}<span className="ml-3 font-sans text-base font-medium tracking-normal">{v.dias} días</span></h3>
-              <ol aria-label={`Etapas del viaje a ${v.nombre}`} className="mt-3 flex flex-wrap gap-y-1 leading-relaxed">
-                {v.ruta.map((c, i) => <li key={c}>{c}{i < v.ruta.length - 1 && <span aria-hidden="true" className="mx-2 text-[#b8431c]">→</span>}</li>)}
-              </ol>
+          <li key={v.nombre} className={cn('grid grid-cols-[38%_1fr] items-center overflow-hidden rounded-3xl bg-linear-to-b text-[#2b1c14] sm:grid-cols-[16rem_1fr] lg:flex lg:flex-col lg:items-stretch', v.fondo)}>
+            <img src={v.img} alt="" loading="lazy" width={860} height={670} className="h-auto w-full pl-3 lg:px-5 lg:pt-3" />
+            <div className="py-5 pl-4 pr-5 lg:px-7 lg:pb-8 lg:pt-2">
+              <p className="text-sm font-semibold text-[#8f3213]">{v.tipo}</p>
+              <h3 className="mt-0.5 font-serif text-3xl font-medium tracking-tight lg:text-4xl">{v.nombre}<span className="ml-2.5 whitespace-nowrap font-sans text-base font-medium tracking-normal">{v.dias} días</span></h3>
+              <p className="mt-2 leading-relaxed">{v.texto}</p>
             </div>
-          </article>
+          </li>
         ))}
+      </ul>
+      <div className="mt-6 flex flex-col items-start gap-4 rounded-3xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between md:px-8">
+        <p>
+          <span className="block font-serif text-2xl font-medium tracking-tight">¿Piensas en otro sitio?</span>
+          <span className="mt-1 block text-muted-foreground">Dinos cuál. Y si aún no lo sabes, te proponemos nosotros.</span>
+        </p>
+        <Button variant="primary" size="lg" asChild><Link to="/solicitar">Contar mi viaje <ArrowRight aria-hidden="true" /></Link></Button>
       </div>
     </section>
   )
