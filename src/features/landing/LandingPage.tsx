@@ -1,33 +1,65 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, BedDouble, Check, ChevronDown, Footprints, Landmark, UtensilsCrossed, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, X } from 'lucide-react'
 import { Button } from '@/design'
-import { FALLBACK_COVERS } from '@/lib/coverFallbacks'
 import { MARCA } from '@/lib/marca'
 import { cn } from '@/lib/utils'
+import { Audioguia } from './Audioguia'
 import { Contador } from '@/features/request/piezas'
 import { destinoPorNombre } from '@/features/request/destinos'
 import { SinEscena } from '@/features/request/escena/SinEscena'
 import type { EstadoEscena } from '@/features/request/escena/tipos'
 import { TARIFA, precioViaje } from '../../../supabase/functions/_shared/tarifa'
+// Imágenes sacadas de la propia escena 3D y de la app con un viaje de ejemplo.
+import globoFijo from '@/assets/portada/portada-globo.webp'
+import islaDia from '@/assets/portada/portada-isla-dia.webp'
+import islaNoche from '@/assets/portada/portada-isla-noche.webp'
+import mercado from '@/assets/portada/portada-mercado.webp'
+import appReservas from '@/assets/portada/portada-app-reservas.webp'
+import appDia from '@/assets/portada/portada-app-dia.webp'
+import appMapa from '@/assets/portada/portada-app-mapa.webp'
+import fig1 from '@/assets/portada/portada-fig-1.webp'
+import fig2 from '@/assets/portada/portada-fig-2.webp'
+import fig3 from '@/assets/portada/portada-fig-3.webp'
+import fig4 from '@/assets/portada/portada-fig-4.webp'
+import fig5 from '@/assets/portada/portada-fig-5.webp'
+import fig6 from '@/assets/portada/portada-fig-6.webp'
 
 const Escena = lazy(() => import('@/features/request/escena/Escena'))
 
-const VUELTA = ['Japón', 'Roma', 'Islandia', 'Bali'].map(n => destinoPorNombre(n)).filter(d => d !== null)
+// Se empieza por Europa, y solo sitios con tierra alrededor: en medio del mar el globo queda oscuro.
+const VUELTA = ['Roma', 'Islandia', 'Marrakech', 'Tailandia'].map(n => destinoPorNombre(n)).filter(d => d !== null)
 const euros = (n: number) => `${n.toLocaleString('es-ES', { useGrouping: 'always' })} €`
 
 const BASE: EstadoEscena = {
   vista: 'isla', encuadre: 'general', destino: null, origen: null, sorpresa: false, estacion: 'primavera',
   adultos: 2, menores: 2, alojamiento: null, ritmo: 0, intereses: [], noche: false, despegue: false,
 }
-const COMPLETA = { ...BASE, alojamiento: 'rural', ritmo: 2, intereses: ['montana', 'historia', 'playa', 'mercados', 'barco'] }
 // La isla se va llenando al bajar: es el viaje construyéndose.
 const TRAMOS: EstadoEscena[] = [
   { ...BASE, vista: 'globo' },
   { ...BASE, encuadre: 'grupo' },
-  COMPLETA,
-  { ...COMPLETA, encuadre: 'mesa', noche: true },
+  { ...BASE, alojamiento: 'rural', ritmo: 2, intereses: ['montana', 'historia', 'playa', 'mercados', 'barco'] },
 ]
+const PASOS = [
+  ['Nos cuentas cómo viajas', 'Destino, fechas, presupuesto, ritmo y lo que no puede faltar. Son unos cuatro minutos, y si no sabes a dónde ir, también nos vale.'],
+  ['Montamos el viaje a tu medida', 'Comparamos vuelos y alojamientos con tus fechas, y cuadramos cada día para que quepa en tu presupuesto y vaya a tu ritmo.'],
+]
+
+/** Hueco de la escena según la pantalla: el texto va a la izquierda (ancha) o debajo. */
+function encuadrar() {
+  const ancho = window.innerWidth, alto = window.innerHeight
+  if (ancho >= 1024) return { ancho, alto, tapado: -520, bajo: 0, lejos: 1.25 }
+  return { ancho, alto, tapado: 0, bajo: 300, lejos: ancho >= 640 ? 1.15 : alto < 740 ? 1.5 : 1.2 }
+}
+
+/** Dónde cae el globo, con las mismas cuentas que su cámara: la imagen fija ocupa su sitio mientras carga. */
+function sitioDelGlobo({ ancho, alto, tapado, bajo, lejos }: ReturnType<typeof encuadrar>) {
+  const dist = 3.35 * lejos * Math.max(1, (1.08 * alto) / (ancho - Math.abs(tapado)))
+  const radio = alto / 2 / (Math.tan((16 * Math.PI) / 180) * Math.sqrt(dist * dist - 1))
+  const lado = radio * 2 * 1.287
+  return { width: lado, height: lado, left: (ancho - tapado - lado) / 2, top: (alto - bajo - lado) / 2 }
+}
 
 function Pedir({ children = 'Pedir mi viaje', className }: { children?: ReactNode; className?: string }) {
   return (
@@ -40,28 +72,40 @@ function Pedir({ children = 'Pedir mi viaje', className }: { children?: ReactNod
 /** La portada pública: qué hacemos, cuánto cuesta y cómo pedirlo. */
 export function LandingPage() {
   const [tramo, setTramo] = useState(0)
+  const [abajo, setAbajo] = useState(false)
   const [turno, setTurno] = useState(0)
   const [sinEscena, setSinEscena] = useState(false)
-  const [ancha, setAncha] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
+  const [hueco, setHueco] = useState(encuadrar)
   const historia = useRef<HTMLDivElement>(null)
+  const titular = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)'), f = () => setAncha(mq.matches)
-    mq.addEventListener('change', f)
-    return () => mq.removeEventListener('change', f)
+    // En el móvil la barra del navegador cambia el alto al bajar: solo cuenta si cambia el ancho.
+    const f = () => setHueco(h => window.innerWidth === h.ancho && window.innerWidth < 1024 ? h : encuadrar())
+    window.addEventListener('resize', f)
+    return () => window.removeEventListener('resize', f)
   }, [])
   useEffect(() => {
     const antes = document.title
     document.title = `${MARCA} · Viajes a medida, día a día`
     return () => { document.title = antes }
   }, [])
-  // La escena sigue al apartado que cruza el centro de la pantalla.
+  // El titular se apaga ANTES de que la escena pase de la noche al día: en blanco sobre el cielo no se leería.
   useEffect(() => {
-    const io = new IntersectionObserver(es => {
-      for (const e of es) if (e.isIntersecting) setTramo(Number((e.target as HTMLElement).dataset.tramo))
-    }, { rootMargin: '-50% 0px -50% 0px' })
-    historia.current?.querySelectorAll('[data-tramo]').forEach(x => io.observe(x))
-    return () => io.disconnect()
+    let cuadro = 0
+    const mirar = () => {
+      cuadro = 0
+      const y = window.scrollY / window.innerHeight
+      setTramo(y < 0.42 ? 0 : y < 1.3 ? 1 : 2)
+      // Con fondo en cuanto la escena empieza a irse: si no, la tarjeta pasa por detrás del menú.
+      setAbajo((historia.current?.getBoundingClientRect().bottom ?? Infinity) < window.innerHeight - 8)
+      const luz = Math.min(1, Math.max(0, 1 - (y - 0.03) / 0.18)), t = titular.current
+      if (t) { t.style.opacity = String(luz); t.style.visibility = luz ? 'visible' : 'hidden' }
+    }
+    const alBajar = () => { cuadro ||= requestAnimationFrame(mirar) }
+    mirar()
+    window.addEventListener('scroll', alBajar, { passive: true })
+    return () => { window.removeEventListener('scroll', alBajar); cancelAnimationFrame(cuadro) }
   }, [])
   useEffect(() => {
     if (tramo !== 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -71,183 +115,198 @@ export function LandingPage() {
 
   const destino = VUELTA[turno]
   const escena = useMemo<EstadoEscena>(
-    () => tramo === 0 ? { ...TRAMOS[0], destino: { lat: destino.lat, lng: destino.lng } } : TRAMOS[tramo],
-    [tramo, destino],
+    () => tramo === 0 ? { ...TRAMOS[0], lejos: hueco.lejos, destino: { lat: destino.lat, lng: destino.lng } } : TRAMOS[tramo],
+    [tramo, destino, hueco.lejos],
   )
-  const oscuro = tramo === 0 || tramo === 3 || sinEscena
 
   return (
     <div className="bg-background">
-      <div ref={historia} className="relative">
-        <div className="sticky top-0 h-dvh overflow-hidden bg-[#0b1024]">
-          {sinEscena
-            ? <><img src={FALLBACK_COVERS[tramo % FALLBACK_COVERS.length]} alt="" className="absolute inset-0 size-full object-cover" /><div className="photo-scrim absolute inset-0" /></>
-            : (
-              <SinEscena alFallar={() => setSinEscena(true)}>
-                <Suspense fallback={null}>
-                  <Escena estado={escena} etiqueta={destino.nombre} tapado={ancha ? -520 : 0} bajo={ancha ? 0 : 300} alFallar={() => setSinEscena(true)} />
-                </Suspense>
-              </SinEscena>
+      <header className={cn(
+        'fixed inset-x-0 top-0 z-30 pt-safe transition-colors duration-500',
+        abajo ? 'border-b border-border bg-background text-foreground' : tramo === 0 ? 'text-white' : 'text-[#2b1c14]',
+      )}>
+        <div className={cn('flex items-center justify-between gap-3 px-5 transition-[padding] duration-500 md:px-10', abajo ? 'py-2' : 'py-3 md:py-5')}>
+          <a href="#inicio" className="inline-flex h-11 items-center font-serif text-2xl font-medium tracking-tight md:text-3xl">{MARCA}</a>
+          <nav aria-label="Principal" className="flex items-center gap-1 text-sm font-medium">
+            <a href="#audioguias" className="hidden h-11 items-center px-3 underline-offset-4 hover:underline md:inline-flex">Audioguías</a>
+            <a href="#precio" className="hidden h-11 items-center px-3 underline-offset-4 hover:underline sm:inline-flex">Precio</a>
+            <a href="#preguntas" className="hidden h-11 items-center px-3 underline-offset-4 hover:underline sm:inline-flex">Preguntas</a>
+            <Link to="/login" className="inline-flex h-11 items-center px-3 underline-offset-4 hover:underline">Entrar</Link>
+            {tramo > 0 && <Button asChild variant="primary" className="ml-1 h-11 animate-rise px-4 md:px-5"><Link to="/solicitar">Pedir mi viaje</Link></Button>}
+          </nav>
+        </div>
+      </header>
+
+      <main>
+        <div ref={historia} id="inicio" className="relative">
+          <div className={cn('sticky top-0 h-dvh overflow-hidden', tramo === 0 || !sinEscena ? 'bg-[#0b1024]' : 'bg-linear-to-b from-[#8cc7e8] to-[#fde8e4]')}>
+            {(tramo === 0 || !sinEscena) && (
+              <img src={globoFijo} alt="" style={sitioDelGlobo(hueco)} className="absolute max-w-none mask-[radial-gradient(closest-side,black_88%,transparent)]" />
             )}
-          <div className={cn(
-            'pointer-events-none absolute inset-0 bg-linear-to-t from-[#0b1024] via-[#0b1024]/45 to-transparent transition-opacity duration-700 lg:bg-linear-to-r lg:from-[#0b1024]/80 lg:via-transparent',
-            tramo === 0 ? 'opacity-100' : 'opacity-0',
-          )} />
-          <header className={cn('absolute inset-x-0 top-0 z-20 pt-safe transition-colors duration-700', oscuro ? 'text-white' : 'text-[#2b1c14]')}>
-            <div className="flex items-center justify-between px-5 py-4 md:px-10 md:py-7">
-              <span className="font-serif text-2xl font-medium tracking-tight md:text-3xl">{MARCA}</span>
-              <nav aria-label="Principal" className="flex items-center gap-1 text-sm font-medium">
-                <a href="#precio" className="hidden h-11 items-center px-3 underline-offset-4 hover:underline sm:inline-flex">Precio</a>
-                <a href="#preguntas" className="hidden h-11 items-center px-3 underline-offset-4 hover:underline sm:inline-flex">Preguntas</a>
-                <Link to="/login" className="inline-flex h-11 items-center px-3 underline-offset-4 hover:underline">Entrar</Link>
-              </nav>
-            </div>
-          </header>
+            {sinEscena
+              ? tramo > 0 && <img src={islaDia} alt="" className="absolute inset-x-0 top-20 mx-auto w-[46rem] max-w-full lg:inset-x-auto lg:right-0 lg:top-1/2 lg:w-[58%] lg:-translate-y-1/2" />
+              : (
+                <SinEscena alFallar={() => setSinEscena(true)}>
+                  <Suspense fallback={null}>
+                    <Escena estado={escena} etiqueta={destino.nombre} tapado={hueco.tapado} bajo={hueco.bajo} alFallar={() => setSinEscena(true)} />
+                  </Suspense>
+                </SinEscena>
+              )}
+            <div className={cn(
+              'pointer-events-none absolute inset-0 bg-linear-to-t from-[#0b1024] from-30% via-[#0b1024]/50 via-50% to-transparent to-70% transition-opacity duration-500 lg:hidden',
+              tramo === 0 ? 'opacity-100' : 'opacity-0',
+            )} />
+          </div>
+
+          <div className="pointer-events-none relative z-10 -mt-[100dvh]">
+            <section className="flex min-h-dvh flex-col justify-end px-5 pb-12 pt-24 text-white md:px-10 lg:justify-center lg:pb-0">
+              <div ref={titular} className="max-w-xl">
+                <h1 className="font-serif text-[2.75rem] font-medium leading-[1.02] tracking-tight md:text-7xl lg:max-w-md">Tú viajas. Nosotros lo preparamos.</h1>
+                <p className="mt-4 max-w-lg text-lg leading-relaxed text-white/85 md:mt-5 lg:max-w-md">
+                  Vuelos y hoteles comparados, un plan día a día en tu móvil y todos los enlaces listos para reservar.
+                </p>
+                <div className="pointer-events-auto mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+                  <Pedir />
+                  <span className="text-sm text-white/75">Desde {euros(TARIFA.minimo)}. Pedirlo no te compromete.</span>
+                </div>
+              </div>
+            </section>
+
+            {/* La tarjeta se queda quieta y cambia de texto: así no cruza por encima de la isla ni del menú. */}
+            <section aria-label="Cómo funciona" className="h-[160dvh]">
+              <div className="sticky top-0 flex h-dvh items-end px-4 pb-8 md:px-10 lg:items-center lg:pb-0">
+                <div className="pointer-events-auto grid w-full max-w-md rounded-3xl bg-background p-6 shadow-float md:p-9">
+                  {PASOS.map(([titulo, texto], i) => (
+                    <div key={titulo} className={cn('col-start-1 row-start-1 transition-[opacity,translate] duration-500', Math.max(1, tramo) === i + 1 ? 'opacity-100 delay-200' : cn('opacity-0', i ? 'translate-y-3' : '-translate-y-3'))}>
+                      <h2 className="font-serif text-3xl font-medium leading-[1.08] tracking-tight md:text-4xl">{titulo}</h2>
+                      <p className="mt-3 text-base leading-relaxed text-muted-foreground md:text-lg">{texto}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          </div>
         </div>
 
-        <main className="pointer-events-none relative z-10 -mt-[100dvh]">
-          <section data-tramo="0" className="flex min-h-dvh flex-col justify-end px-5 pb-12 text-white md:px-10 lg:justify-center lg:pb-0">
-            <div className="max-w-xl animate-rise">
-              <h1 className="font-serif text-5xl font-medium leading-[1.02] tracking-tight md:text-7xl lg:max-w-md">Tú viajas. Nosotros lo preparamos.</h1>
-              <p className="mt-5 max-w-lg text-lg leading-relaxed text-white/85 lg:max-w-md">
-                Cuéntanos cómo te gusta viajar y recibe tu viaje entero: vuelos y hoteles comparados, y un plan día a día en el móvil.
-              </p>
-              <div className="pointer-events-auto mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <Pedir />
-                <span className="text-sm text-white/75">Desde {euros(TARIFA.minimo)}. Pedirlo no te compromete.</span>
+        <div className="relative z-10 bg-background">
+          <EnElMovil />
+          <Audioguia />
+          <Precio />
+          <Preguntas />
+          <section className="overflow-hidden bg-linear-to-b from-[#1b1c46] to-[#7a4660] text-white">
+            <div className="mx-auto grid max-w-6xl items-center px-5 pt-20 md:px-10 lg:grid-cols-[2fr_3fr] lg:py-16">
+              <div className="relative z-10">
+                <h2 className="font-serif text-5xl font-medium leading-[1.02] tracking-tight md:text-6xl">¿A dónde te llevamos?</h2>
+                <p className="mt-4 max-w-sm text-lg leading-relaxed text-white/85">Cuéntanoslo en cuatro minutos. Te decimos precio y plazo antes de empezar.</p>
+                <Pedir className="mt-7" />
               </div>
+              <img src={islaNoche} alt="" loading="lazy" width={1300} height={850} className="-mx-[12%] w-[124%] max-w-none lg:mx-0 lg:w-[118%]" />
             </div>
           </section>
+        </div>
+      </main>
 
-          <Tramo n={1} titulo="Nos cuentas quiénes sois">
-            Destino, fechas, presupuesto, ritmo y lo que no puede faltar. Son unos cuatro minutos, y si no sabes a dónde ir, también nos vale.
-          </Tramo>
-          <Tramo n={2} titulo="Montamos el viaje a vuestra medida">
-            Comparamos vuelos y alojamientos con vuestras fechas, y cuadramos cada día para que quepa en el presupuesto y a vuestro ritmo.
-          </Tramo>
-          <Tramo n={3} titulo="Os lo lleváis en el bolsillo">
-            El plan, el mapa, los trayectos y las reservas, en el móvil. Lo descargas antes de salir y funciona sin conexión.
-          </Tramo>
-        </main>
-      </div>
-
-      <div className="relative z-10 bg-background">
-        <Recibes />
-        <Precio />
-        <Preguntas />
-        <section className="px-5 pb-20 md:px-10 md:pb-28">
-          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl text-white">
-            <img src={FALLBACK_COVERS[1]} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-            <div className="photo-scrim absolute inset-0" />
-            <div className="relative px-6 pb-10 pt-52 md:px-14 md:pb-14 md:pt-72">
-              <h2 className="max-w-xl font-serif text-4xl font-medium leading-[1.05] tracking-tight md:text-6xl">¿A dónde te llevamos?</h2>
-              <Pedir className="mt-7">Empezar</Pedir>
-            </div>
+      <footer className="relative z-10 bg-background pb-safe">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-6 text-sm text-muted-foreground md:px-10">
+          <span className="font-serif text-lg text-foreground">{MARCA}</span>
+          <div className="-mx-3 flex flex-wrap">
+            <Link to="/login" className="inline-flex h-11 items-center px-3 hover:text-foreground">Entrar</Link>
+            <Link to="/privacidad" className="inline-flex h-11 items-center px-3 hover:text-foreground">Privacidad</Link>
           </div>
-        </section>
-        <footer className="border-t border-border pb-safe">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-6 text-sm text-muted-foreground md:px-10">
-            <span className="font-serif text-lg text-foreground">{MARCA}</span>
-            <div className="-mx-3 flex flex-wrap">
-              <Link to="/login" className="inline-flex h-11 items-center px-3 hover:text-foreground">Entrar</Link>
-              <Link to="/privacidad" className="inline-flex h-11 items-center px-3 hover:text-foreground">Privacidad</Link>
-            </div>
-          </div>
-        </footer>
-      </div>
+        </div>
+      </footer>
     </div>
   )
 }
 
-function Tramo({ n, titulo, children }: { n: number; titulo: string; children: ReactNode }) {
-  return (
-    <section data-tramo={n} className="flex min-h-dvh items-end px-4 pb-8 md:px-10 lg:items-center lg:pb-0">
-      <div className="pointer-events-auto w-full max-w-md rounded-3xl bg-background p-6 shadow-float md:p-9">
-        <h2 className="font-serif text-3xl font-medium leading-[1.08] tracking-tight md:text-4xl">{titulo}</h2>
-        <p className="mt-3 text-base leading-relaxed text-muted-foreground md:text-lg">{children}</p>
-      </div>
-    </section>
-  )
-}
-
-// Un día de muestra. Sin precios ni horarios de sitios: es un ejemplo y se dice.
-const EJEMPLO = [
-  { hora: '09:30', icono: Landmark, tono: 'attraction', titulo: 'Castillo de San Jorge', nota: 'A primera hora, antes de las colas' },
-  { hora: '11:30', icono: Footprints, tono: 'activity', titulo: 'Bajar por Alfama', nota: 'Paseo cuesta abajo, sin prisa' },
-  { hora: '13:30', icono: UtensilsCrossed, tono: 'restaurant', titulo: 'Comer cerca del río', nota: 'Tres sitios para elegir en Ideas' },
-  { hora: '17:00', icono: BedDouble, tono: 'hotel', titulo: 'Descanso en el apartamento', nota: 'Un rato libre para cada uno' },
+const PANTALLAS = [
+  { corto: 'Reservas', titulo: 'Las reservas, listas para pulsar', texto: 'Vuelos y alojamiento ya comparados, en el orden en que conviene reservar. Abres el enlace y pagas tú, a tu nombre.', img: appReservas, alt: 'Lista de reservas del viaje, con precio y enlace en cada una' },
+  { corto: 'Cada día', titulo: 'Cada día, pensado', texto: 'A qué hora, cómo ir de un sitio a otro y dónde comer cerca, al ritmo que nos digas.', img: appDia, alt: 'Plan de un día en Lisboa, con horas, sitios y minutos a pie entre ellos' },
+  { corto: 'El mapa', titulo: 'El mapa de lo que toca hoy', texto: 'Las paradas en orden, con su hora. Y si descargas el viaje antes de salir, consultas el plan sin conexión.', img: appMapa, alt: 'Mapa de Lisboa con las paradas del día marcadas' },
 ]
 
-function Recibes() {
+function EnElMovil() {
+  const [n, setN] = useState(0)
   return (
-    <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 md:px-10 md:py-28 lg:grid-cols-2 lg:gap-20">
-      <div>
-        <h2 className="title-hero">Un plan que puedes seguir, no un PDF que se pierde</h2>
-        <p className="mt-4 text-lg leading-relaxed text-muted-foreground">Cada viaje lo revisa una persona antes de llegarte.</p>
-        <ul className="mt-7 space-y-4">
-          {[
-            'Vuelos y alojamiento comparados, y una lista con todos los enlaces para reservar.',
-            'Cada día ordenado, con horarios, mapa y cómo ir de un sitio a otro.',
-            'Restaurantes propuestos cerca de donde vais a estar.',
-            'Las cuentas claras: qué cuesta cada parte y cuánto queda.',
-            'Se comparte con todo el grupo, cada uno en su móvil.',
-          ].map(t => (
-            <li key={t} className="flex gap-3 leading-relaxed"><Check aria-hidden="true" className="mt-1 size-4.5 shrink-0 text-primary" />{t}</li>
-          ))}
-        </ul>
-      </div>
-      <figure className="mx-auto w-full max-w-sm">
-        <div className="rounded-[2.5rem] border border-border bg-card p-5 pt-7 shadow-float">
-          <p className="text-sm text-muted-foreground">Lisboa, en familia</p>
-          <p className="title-page mt-0.5">Día 2</p>
-          <ol className="relative mt-5 space-y-5 before:absolute before:bottom-6 before:left-[1.1875rem] before:top-6 before:w-px before:bg-border">
-            {EJEMPLO.map(({ hora, icono: Icono, tono, titulo, nota }) => (
-              <li key={hora} data-tone={tono} className="relative flex gap-3.5">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card"><span className="grid size-10 place-items-center rounded-full bg-tone-soft text-tone"><Icono className="size-4.5" aria-hidden="true" /></span></span>
-                <div className="min-w-0">
-                  <p className="text-xs tabular-nums text-muted-foreground">{hora}</p>
-                  <p className="title-card">{titulo}</p>
-                  <p className="text-sm text-muted-foreground">{nota}</p>
-                </div>
-              </li>
+    <section className="bg-linear-to-b from-[#fde8e4] to-background to-60% dark:from-background">
+      <div className="mx-auto grid max-w-6xl items-center gap-x-20 gap-y-8 px-5 py-16 md:px-10 md:py-24 lg:grid-cols-[1fr_auto]">
+        <div>
+          <h2 className="title-hero max-w-lg">Todo el viaje, en tu móvil</h2>
+          <p className="mt-4 max-w-lg text-lg leading-relaxed text-muted-foreground">Lo revisa una persona antes de llegarte, y lo compartes con quien viaje contigo.</p>
+          <div role="group" aria-label="Pantallas de la app" className="mt-7 flex gap-2 lg:-mx-5 lg:flex-col lg:gap-1">
+            {PANTALLAS.map((p, i) => (
+              <button
+                key={p.corto} type="button" aria-pressed={n === i} onClick={() => setN(i)}
+                className={cn(
+                  'min-h-11 flex-1 rounded-full px-3 text-sm font-medium transition-colors lg:rounded-2xl lg:px-5 lg:py-4 lg:text-left',
+                  n === i ? 'bg-foreground text-background lg:bg-card lg:text-foreground lg:shadow-raised' : 'bg-card text-foreground lg:bg-transparent lg:hover:bg-card/60',
+                )}
+              >
+                <span className="lg:hidden">{p.corto}</span>
+                <span className="hidden font-serif text-2xl font-medium tracking-tight lg:block">{p.titulo}</span>
+                <span className="mt-1 hidden text-base font-normal leading-relaxed text-muted-foreground lg:block">{p.texto}</span>
+              </button>
             ))}
-          </ol>
+          </div>
+          <p aria-live="polite" className="mt-4 min-h-20 leading-relaxed text-muted-foreground lg:hidden">{PANTALLAS[n].texto}</p>
         </div>
-        <figcaption className="mt-4 text-center text-sm text-muted-foreground">Un día de ejemplo.</figcaption>
-      </figure>
+        <figure className="mx-auto w-[18.5rem] lg:w-80">
+          <div className="rounded-[2.75rem] bg-[#21160f] p-2.5 shadow-float ring-1 ring-white/10">
+            <div className="grid overflow-hidden rounded-[2.2rem] bg-[#fbf8f3]">
+              {PANTALLAS.map((p, i) => (
+                <img key={p.corto} src={p.img} alt={n === i ? p.alt : ''} aria-hidden={n !== i} width={640} height={1182} loading="lazy"
+                  className={cn('col-start-1 row-start-1 h-auto w-full transition-opacity duration-300', n === i ? 'opacity-100' : 'opacity-0')} />
+              ))}
+            </div>
+          </div>
+          <figcaption className="mt-4 text-center text-sm text-muted-foreground">La app de verdad, con un viaje y unos precios de ejemplo.</figcaption>
+        </figure>
+      </div>
     </section>
   )
 }
+
+const FIGURAS = [fig1, fig2, fig5, fig6, fig3, fig4]
 
 function Precio() {
   const [dias, setDias] = useState(7)
   const [personas, setPersonas] = useState(4)
   return (
-    <section id="precio" className="scroll-mt-6 bg-sunken">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-20 md:px-10 md:py-28 lg:grid-cols-2 lg:gap-20">
+    <section id="precio" className="scroll-mt-14 bg-sunken">
+      <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 md:px-10 md:py-24 lg:grid-cols-2 lg:gap-20">
         <div>
           <h2 className="title-hero">Un precio que sabes antes de empezar</h2>
           <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
             {euros(TARIFA.porDia)} por día de viaje, para todo el grupo, con un mínimo de {euros(TARIFA.minimo)}. A partir de {TARIFA.personas + 1} personas, {euros(TARIFA.personaExtra)} más al día por cada una.
           </p>
-          <ul className="mt-7 space-y-3 text-[0.9375rem] leading-relaxed">
+          <ul className="mt-7 space-y-3 leading-relaxed">
             <li className="flex gap-3"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />Primero te confirmamos precio y plazo. Solo empezamos si te encaja.</li>
+            <li className="flex gap-3"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />Incluye las audioguías de las visitas principales.</li>
             <li className="flex gap-3"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />Lo tenemos en cuenta dentro del presupuesto que nos digas.</li>
             <li className="flex gap-3"><X aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted-foreground" />No incluye los vuelos, el alojamiento ni las entradas: los pagas tú a cada empresa.</li>
           </ul>
         </div>
-        <div className="rounded-3xl border border-border bg-card p-6 md:p-9">
-          <label htmlFor="dias" className="flex items-baseline justify-between gap-4">
-            <span className="title-card">Días de viaje</span>
-            <span className="font-serif text-3xl tabular-nums">{dias}</span>
-          </label>
-          <input id="dias" type="range" min={2} max={30} value={dias} onChange={e => setDias(Number(e.target.value))} className="mt-3 h-11 w-full accent-primary" />
-          <div className="mt-3"><Contador etiqueta="Personas" valor={personas} min={1} max={12} onChange={setPersonas} /></div>
-          <div className="mt-6 border-t border-border pt-6" aria-live="polite">
-            <p className="text-sm text-muted-foreground">Preparar tu viaje</p>
-            <p className="font-serif text-6xl font-medium tabular-nums tracking-tight">{euros(precioViaje(dias, personas))}</p>
+        <div className="overflow-hidden rounded-3xl border border-border bg-card">
+          {/* El grupo, tal como sale en la isla. */}
+          <div aria-hidden="true" className="relative flex h-40 items-end justify-center overflow-hidden bg-linear-to-b from-[#8cc7e8] to-[#fde8e4] px-4 pb-5 md:h-44">
+            <span className="absolute -inset-x-[15%] top-[68%] h-60 rounded-[50%] bg-[#8fbf62]" />
+            {Array.from({ length: personas }, (_, i) => (
+              <img key={i} src={FIGURAS[i % FIGURAS.length]} alt="" className={cn('relative min-w-0 shrink animate-rise object-contain object-bottom', i % 6 === 2 || i % 6 === 3 ? 'h-20 md:h-22' : 'h-26 md:h-29')} />
+            ))}
           </div>
-          <Pedir className="mt-6 w-full" />
+          <div className="p-6 md:p-8">
+            <label htmlFor="dias" className="flex items-baseline justify-between gap-4">
+              <span className="font-medium">Días de viaje</span>
+              <span className="font-serif text-2xl font-medium tabular-nums">{dias}</span>
+            </label>
+            <input id="dias" type="range" min={2} max={30} value={dias} onChange={e => setDias(Number(e.target.value))} className="mt-1 h-11 w-full accent-primary" />
+            <Contador etiqueta="Personas" valor={personas} min={1} max={12} onChange={setPersonas} />
+            <div className="mt-3 border-t border-border pt-5" aria-live="polite">
+              <p className="text-sm text-muted-foreground">Preparar tu viaje</p>
+              <p className="font-serif text-6xl font-medium tabular-nums tracking-tight">{euros(precioViaje(dias, personas))}</p>
+            </div>
+            <Pedir className="mt-5 w-full" />
+          </div>
         </div>
       </div>
     </section>
@@ -264,9 +323,13 @@ const FAQ: [string, string][] = [
 
 function Preguntas() {
   return (
-    <section id="preguntas" className="mx-auto max-w-3xl scroll-mt-6 px-5 py-20 md:px-10 md:py-28">
-      <h2 className="title-hero">Antes de que preguntes</h2>
-      <div className="mt-8 divide-y divide-border border-y border-border">
+    <section id="preguntas" className="mx-auto grid max-w-6xl scroll-mt-14 gap-x-20 gap-y-8 px-5 py-16 md:px-10 md:py-24 lg:grid-cols-[1fr_2fr]">
+      <div className="flex items-end justify-between gap-4 lg:block">
+        <h2 className="title-hero">Antes de que preguntes</h2>
+        <img src={mercado} alt="" loading="lazy" width={400} height={400} className="size-28 shrink-0 lg:mt-8 lg:size-56" />
+      </div>
+      <div>
+      <div className="divide-y divide-border border-y border-border">
         {FAQ.map(([p, r]) => (
           <details key={p} className="group">
             <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg font-medium [&::-webkit-details-marker]:hidden">
@@ -277,6 +340,7 @@ function Preguntas() {
         ))}
       </div>
       <p className="mt-6 text-sm leading-relaxed text-muted-foreground">¿Ya tienes el viaje pensado? <Link to="/login" className="font-medium text-accent-foreground underline-offset-4 hover:underline">Usa la app por tu cuenta</Link></p>
+      </div>
     </section>
   )
 }

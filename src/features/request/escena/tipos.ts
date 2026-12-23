@@ -18,6 +18,8 @@ export interface EstadoEscena {
   ritmo: number
   intereses: string[]
   noche: boolean
+  /** Aleja el globo (1 = lo normal): la portada lo quiere entero y sin tapar el texto. */
+  lejos?: number
   despegue: boolean
 }
 

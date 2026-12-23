@@ -370,7 +370,10 @@ Cómo trabajar:
 3. No inventes sitios, horarios ni precios: compruébalos con las herramientas del conector y, si no puedes, deja el campo vacío y dímelo.
 4. Respeta el ritmo, las edades, el presupuesto y lo que quieren evitar. Las alergias y la accesibilidad mandan sobre lo demás.
 5. Los restaurantes van a Ideas, repartidos por días, no como actividades fijas.
-6. Añade los trayectos y la guía práctica del destino. Audioguías, solo si te las pido.
+6. Añade los trayectos y la guía práctica del destino. Las audioguías van incluidas en el precio:
+   - Escribe una para cada visita principal, una o dos por día, de 3 a 5 paradas de un minuto más o menos. Ni traslados, ni comidas, ni sitios donde ya vayan con guía.
+   - Escríbelas para este grupo, con sus edades y sus gustos, y solo con datos que hayas comprobado.
+   - Déjalas con el guion hecho (crear_audioguia) y no generes la voz todavía: cuesta dinero, y si el plan cambia habría que repetirla. Dime cuántas son y espera a que te confirme que el plan está revisado para usar generar_audio.
 7. No compartas el viaje con nadie: lo hago yo desde el panel.
 8. Vuelos y alojamiento: búscalos con los conectores de viajes que tengas (Booking para alojamiento; Kiwi.com o Expedia para vuelos). No busques lo que ya tengan reservado.
    - Compara al menos tres opciones reales de cada cosa, con las fechas, las personas y las edades exactas. En los vuelos cuenta maletas, escalas, horas y cómo se llega desde el aeropuerto; en el alojamiento, precio total con tasas, camas para todos, zona, nota y cancelación.

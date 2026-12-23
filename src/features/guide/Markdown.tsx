@@ -15,7 +15,10 @@ export function Markdown({ content }: { content: string }) {
           h3: ({ children }) => <h5 className="mt-5 mb-1 text-base font-semibold text-foreground first:mt-0">{children}</h5>,
           h4: ({ children }) => <h5 className="mt-5 mb-1 text-base font-semibold text-foreground first:mt-0">{children}</h5>,
           p: ({ children }) => <p className="my-3 first:mt-0 last:mb-0">{children}</p>,
-          ul: ({ children }) => <ul className="my-3 list-disc space-y-1.5 pl-5 marker:text-primary">{children}</ul>,
+          // Las listas de casillas («Reservas») van sin viñeta: con la casilla basta.
+          ul: ({ children, className }) => className?.includes('contains-task-list')
+            ? <ul className="my-3 space-y-4">{children}</ul>
+            : <ul className="my-3 list-disc space-y-1.5 pl-5 marker:text-primary">{children}</ul>,
           ol: ({ children }) => <ol className="my-3 list-decimal space-y-1.5 pl-5 marker:text-primary">{children}</ol>,
           li: ({ children }) => <li className="pl-0.5">{children}</li>,
           a: ({ children, href }) => (

@@ -24,7 +24,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,webp,wav}'],
         // La escena 3D de /solicitar es para clientes con conexión: quien usa la
         // app para sus viajes no tiene por qué descargársela.
-        globIgnores: ['**/node_modules/**/*', '**/tierra-*.webp', '**/three-*.js', '**/Escena-*.js', '**/RequestPage-*.js', '**/LandingPage-*.js', '**/SinEscena-*.js'],
+        globIgnores: ['**/node_modules/**/*', '**/tierra-*.webp', '**/portada-*.webp', '**/three-*.js', '**/Escena-*.js', '**/RequestPage-*.js', '**/LandingPage-*.js', '**/SinEscena-*.js'],
       },
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {

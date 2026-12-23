@@ -130,7 +130,7 @@ export class Globo {
       fragmentShader: /* glsl */`uniform vec3 sol; varying vec3 vN; varying vec3 vP;
         void main(){ vec3 V=normalize(vP-cameraPosition); float t=-dot(cameraPosition,V); float r=length(cameraPosition+V*t);
           float a=pow(clamp((1.22-r)/.22,0.,1.),3.4); vec3 c=normalize(cameraPosition+V*t); float d=smoothstep(-.55,.75,dot(c,sol));
-          gl_FragColor=vec4(mix(vec3(.95,.45,.25),vec3(.3,.6,1.),smoothstep(.1,.6,d))*a*d*1.5,1.);
+          gl_FragColor=vec4(mix(vec3(.95,.45,.25),vec3(.3,.6,1.),smoothstep(.1,.6,d))*a*d*1.05,1.);
           #include <colorspace_fragment>
         }`,
     }))
@@ -237,7 +237,7 @@ export class Globo {
       dist = 3.35
     }
     this.fijo = !!mira
-    this.distObj = dist
+    this.distObj = dist * (e.lejos ?? 1)
     if (mira && (cambiaDestino || cambiaOrigen)) {
       // El sitio queda algo por encima del centro: así la chincheta se ve de pie.
       const az = Math.atan2(mira.x, mira.z), lat = Math.asin(mira.y)
