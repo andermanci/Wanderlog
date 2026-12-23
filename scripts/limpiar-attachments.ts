@@ -87,6 +87,8 @@ async function listar(s: Supa, prefijo = ''): Promise<Objeto[]> {
     const { data } = await s.storage.from(BUCKET).list(prefijo, { limit: 100, offset: off })
     if (!data?.length) break
     for (const e of data) {
+      // Las fotos de las propuestas no están en ninguna tabla: el panel las busca por su nombre en la carpeta.
+      if (e.id === null && e.name === 'propuestas') continue
       const p = prefijo ? `${prefijo}/${e.name}` : e.name
       if (e.id === null) out.push(...await listar(s, p))
       else out.push({ path: p, size: e.metadata?.size ?? 0, mime: e.metadata?.mimetype ?? '' })

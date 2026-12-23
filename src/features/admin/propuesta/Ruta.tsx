@@ -1,4 +1,3 @@
-import { Fragment } from 'react'
 import { ArrowRight, Minus, Moon, Plus } from 'lucide-react'
 import { Badge } from '@/design'
 import { cn, formatDate } from '@/lib/utils'
@@ -87,6 +86,3 @@ export function Fechas({ p }: { p: Propuesta }) {
     </fieldset>
   )
 }
-
-/** El viaje en una línea: Hoi An → Hue → … */
-export const Recorrido = ({ lugares }: { lugares: string[] }) => <>{lugares.map((l, i) => <Fragment key={i}>{i > 0 && <span className="mx-1.5 opacity-50">→</span>}{l}</Fragment>)}</>

@@ -1,18 +1,20 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Check, Copy, HeartPulse, Inbox, ListChecks, Mail, MailWarning, Send, Trash2, X } from 'lucide-react'
-import { Badge, Button, Card, Confirm, Empty, Field, Notice, Page, Section, Select, Stack, Textarea } from '@/design'
+import { ArrowLeft, Check, Compass, Copy, ExternalLink, HeartPulse, Inbox, ListChecks, Mail, MailWarning, Phone, Send, Trash2, X, type LucideIcon } from 'lucide-react'
+import { Badge, Button, Card, Confirm, Empty, Field, Notice, Page, Section, Select, Textarea } from '@/design'
 import { useAdminRequest, useDeleteRequest, useProposal, useUpdateRequest } from '@/lib/queries/admin'
 import { useShareTrip } from '@/lib/queries/sharing'
 import { useTrips } from '@/lib/queries/trips'
 import { useAuthStore } from '@/store/authStore'
-import { formatDate } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 import type { AdminRequest } from '@/types/database'
-import { bloques, cuentas, textoDestino, textoFechas } from '../../../supabase/functions/_shared/tripRequest'
+import { bloques, cuentas, resumenGrupo, textoDestino, textoPresupuesto } from '../../../supabase/functions/_shared/tripRequest'
 import { textoParaClaude } from '../../../supabase/functions/_shared/encargo'
-import { Dato, Datos, TablaSkeleton } from './piezas'
-import { ESTADOS } from './solicitudes'
+import { TablaSkeleton } from './piezas'
+import { FotoSitio } from './propuesta/Foto'
+import { euros } from './propuesta/formato'
+import { ESTADOS, fechasCortas, fotoDestino, nochesDe } from './solicitudes'
 
 const VOLVER = { to: '/admin/solicitudes', label: 'Solicitudes' }
 
@@ -20,17 +22,17 @@ export function AdminRequestDetailPage() {
   const { requestId } = useParams<{ requestId: string }>()
   const { data: s, isLoading, isError, refetch } = useAdminRequest(requestId)
 
-  if (isLoading) return <Page back={VOLVER}><TablaSkeleton /></Page>
+  if (isLoading) return <Page back={VOLVER} width="wide"><TablaSkeleton /></Page>
   if (isError) {
     return (
-      <Page back={VOLVER}>
+      <Page back={VOLVER} width="wide">
         <Notice tone="danger" title="No se ha podido cargar la solicitud" action={<Button variant="outline" size="sm" onClick={() => refetch()}>Reintentar</Button>} />
       </Page>
     )
   }
   if (!s) {
     return (
-      <Page back={VOLVER}>
+      <Page back={VOLVER} width="wide">
         <Empty icon={Inbox} title="Esta solicitud ya no está" description="Se habrá borrado, o han pasado 12 meses desde el último cambio.">
           <Button asChild variant="outline"><Link to="/admin/solicitudes">Ver las demás</Link></Button>
         </Empty>
@@ -45,27 +47,44 @@ function Detalle({ s }: { s: AdminRequest }) {
   const borrar = useDeleteRequest(s.id)
   const [confirmar, setConfirmar] = useState(false)
   const [notas, setNotas] = useState(s.notas ?? '')
-  const estado = ESTADOS[s.status]
+  const estado = ESTADOS[s.status], r = s.answers, noches = nochesDe(r)
   const activa = s.status === 'aceptada' || s.status === 'en_revision' || s.status === 'entregada'
+  const datos = [
+    ['Cuándo', fechasCortas(r), `${noches} ${noches === 1 ? 'noche' : 'noches'}`],
+    ['Quiénes', resumenGrupo(r), r.menores.length ? `Edades: ${r.menores.map(e => e || '<1').join(', ')}` : ''],
+    ['Salen de', r.salida || 'Sin decir', ''],
+    ['Presupuesto', textoPresupuesto(r), ''],
+  ]
 
   return (
-    <Page
-      back={VOLVER}
-      title={textoDestino(s.answers)}
-      subtitle={`${textoFechas(s.answers)} · recibida el ${formatDate(s.created_at, "d MMM yyyy 'a las' HH:mm")}`}
-    >
-      <Stack>
-        <div className="space-y-3">
-          <Badge tone={estado.tone} solid={s.status === 'nueva'}>{estado.label}</Badge>
-          {!s.avisada_at && (
-            <Notice tone="warning" icon={MailWarning}>El correo de aviso de esta solicitud no llegó a salir.</Notice>
-          )}
+    <Page width="wide">
+      <header className="relative -mx-4 -mt-5 overflow-hidden text-white md:mx-0 md:mt-0 md:rounded-3xl">
+        <FotoSitio sitio={fotoDestino(r)} icono={Compass} className="absolute inset-0 size-full" />
+        <span className="absolute inset-0 bg-linear-to-t from-black/85 via-black/55 to-black/25" />
+        <div className="relative flex min-h-80 flex-col justify-between gap-16 p-4 md:p-8">
+          <div className="flex items-center justify-between gap-3">
+            <Button asChild variant="secondary" size="sm"><Link to={VOLVER.to}><ArrowLeft aria-hidden="true" />{VOLVER.label}</Link></Button>
+            <Badge tone={estado.tone} solid>{estado.label}</Badge>
+          </div>
+          <div>
+            <p className="text-white/90">{s.nombre} · {formatDate(s.created_at, "d 'de' MMMM, HH:mm")}</p>
+            <h1 className="mt-1 break-words font-serif text-4xl font-medium leading-[1.05] tracking-tight md:text-5xl">{textoDestino(r)}</h1>
+            <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/25 pt-5 lg:grid-cols-4">
+              {datos.map(([k, v, sub]) => <div key={k} className="min-w-0"><dt className="text-sm text-white/75">{k}</dt><dd className="break-words font-medium">{v}{sub && <span className="block text-sm font-normal text-white/80">{sub}</span>}</dd></div>)}
+            </dl>
+          </div>
+        </div>
+      </header>
+
+      <div className="mt-6 grid gap-8 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div className="min-w-0 space-y-8">
           {s.status === 'nueva' && (
-            <Card className="space-y-4">
-              <p className="text-sm text-muted-foreground">Léela entera antes de decidir. Al aceptarla podrás pasársela a Claude; el cliente no recibe ningún correo, así que escríbele tú.</p>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="primary" loading={cambiar.isPending} onClick={() => cambiar.mutate({ p_status: 'aceptada' })}><Check aria-hidden="true" />Aceptar</Button>
-                <Button variant="outline" disabled={cambiar.isPending} onClick={() => cambiar.mutate({ p_status: 'descartada' })}><X aria-hidden="true" />Descartar</Button>
+            <Card className="border-2 border-primary">
+              <h2 className="font-serif text-2xl font-medium">¿La preparáis?</h2>
+              <p className="mt-1.5 text-muted-foreground">Léela entera antes de decidir. El cliente no recibe ningún aviso, así que escríbele tú.</p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Button variant="primary" size="lg" loading={cambiar.isPending} onClick={() => cambiar.mutate({ p_status: 'aceptada' })}><Check aria-hidden="true" />Aceptar</Button>
+                <Button variant="outline" size="lg" disabled={cambiar.isPending} onClick={() => cambiar.mutate({ p_status: 'descartada' })}><X aria-hidden="true" />Descartar</Button>
               </div>
             </Card>
           )}
@@ -74,44 +93,41 @@ function Detalle({ s }: { s: AdminRequest }) {
               La descartaste. Se borra sola a los 12 meses.
             </Notice>
           )}
+          {!s.avisada_at && <Notice tone="warning" icon={MailWarning}>El correo de aviso de esta solicitud no llegó a salir.</Notice>}
+          {activa && <Preparar s={s} />}
+
+          <Section title="Lo que nos ha contado">
+            <div className="gap-4 md:columns-2">
+              {bloques(r).map(b => (
+                <Card key={b.titulo} className="mb-4 break-inside-avoid">
+                  <h3 className="font-serif text-xl font-medium">{b.titulo}</h3>
+                  <dl className="mt-3 space-y-3">
+                    {b.filas.map(([k, v]) => (
+                      <div key={k}>
+                        {(b.filas.length > 1 || k !== b.titulo) && <dt className="text-sm text-muted-foreground">{k}</dt>}
+                        <dd className="whitespace-pre-wrap break-words">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Card>
+              ))}
+            </div>
+            {s.salud_at && <Notice tone="neutral" icon={HeartPulse}>Dio permiso para usar sus datos de salud en este viaje.</Notice>}
+          </Section>
         </div>
 
-        <Cuentas s={s} />
-
-        {activa && <Preparar s={s} />}
-
-        <Section title="Contacto">
+        <aside className="min-w-0 space-y-5 lg:sticky lg:top-32">
           <Card>
-            <p className="title-card">{s.nombre}</p>
-            <p className="mt-1 break-words text-sm text-muted-foreground">{[s.correo, s.telefono].filter(Boolean).join(' · ')}</p>
-            <Button asChild variant="outline" size="sm" className="mt-4">
-              <a href={`mailto:${encodeURIComponent(s.correo ?? '')}?subject=${encodeURIComponent(`Tu viaje: ${textoDestino(s.answers)}`)}`}><Mail aria-hidden="true" />Escribirle</a>
-            </Button>
+            <h2 className="title-card">{s.nombre}</h2>
+            <ul className="mt-3 space-y-2 text-[0.9375rem]">
+              {s.correo && <Contacto icono={Mail} href={`mailto:${encodeURIComponent(s.correo)}?subject=${encodeURIComponent(`Tu viaje: ${textoDestino(r)}`)}`}>{s.correo}</Contacto>}
+              {s.telefono && <Contacto icono={Phone} href={`tel:${s.telefono.replace(/[^\d+]/g, '')}`}>{s.telefono}</Contacto>}
+            </ul>
           </Card>
-        </Section>
-
-        <Section title="Lo que ha contestado">
-          <div className="space-y-3">
-            {bloques(s.answers).map(b => (
-              <Card key={b.titulo}>
-                <h3 className="title-card">{b.titulo}</h3>
-                <dl className="mt-3 space-y-3">
-                  {b.filas.map(([k, v]) => (
-                    <div key={k} className="sm:grid sm:grid-cols-[11rem_1fr] sm:gap-4">
-                      <dt className="text-sm text-muted-foreground">{k}</dt>
-                      <dd className="whitespace-pre-wrap break-words text-[0.9375rem]">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </Card>
-            ))}
-            {s.salud_at && <Notice tone="neutral" icon={HeartPulse}>Dio permiso para usar sus datos de salud en este viaje.</Notice>}
-          </div>
-        </Section>
-
-        <Section title="Notas internas" description="Solo se ven aquí. No se pasan a Claude.">
+          <Cuentas s={s} />
           <Card className="space-y-3">
-            <Textarea aria-label="Notas internas" maxLength={5000} value={notas} onChange={e => setNotas(e.target.value)} placeholder="Precio acordado, lo que habéis hablado…" />
+            <div><label htmlFor="notas" className="title-card">Notas internas</label><p className="text-sm text-muted-foreground">Solo se ven aquí. No se pasan a Claude.</p></div>
+            <Textarea id="notas" maxLength={5000} value={notas} onChange={e => setNotas(e.target.value)} placeholder="Precio acordado, lo que habéis hablado…" />
             <Button
               variant="outline" size="sm" loading={cambiar.isPending} disabled={notas.trim() === (s.notas ?? '')}
               onClick={() => cambiar.mutate({ p_notas: notas }, { onSuccess: () => { toast.success('Notas guardadas') } })}
@@ -119,32 +135,48 @@ function Detalle({ s }: { s: AdminRequest }) {
               Guardar notas
             </Button>
           </Card>
-        </Section>
-
-        <div>
-          <Button variant="danger-ghost" onClick={() => setConfirmar(true)}><Trash2 aria-hidden="true" />Borrar la solicitud</Button>
+          <Button variant="danger-ghost" size="sm" onClick={() => setConfirmar(true)}><Trash2 aria-hidden="true" />Borrar la solicitud</Button>
           <Confirm
             open={confirmar} onOpenChange={setConfirmar} danger loading={borrar.isPending}
             title="¿Borrar esta solicitud?"
             description={`Se borran las respuestas y los datos de contacto, y no se puede deshacer.${s.trip_id ? ' El viaje se queda.' : ''}`}
             confirmLabel="Borrar" onConfirm={() => borrar.mutate()}
           />
-        </div>
-      </Stack>
+        </aside>
+      </div>
     </Page>
   )
 }
 
+const Contacto = ({ icono: Icono, href, children }: { icono: LucideIcon; href: string; children: ReactNode }) => (
+  <li><a href={href} className="flex min-h-9 items-center gap-2.5 text-accent-foreground hover:underline"><Icono className="size-4.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-all">{children}</span></a></li>
+)
+
 /** Lo que se cobraría con la tarifa y lo que le queda para viajar. */
 function Cuentas({ s }: { s: AdminRequest }) {
   const c = cuentas(s.answers)
-  const euros = (n: number) => `${n.toLocaleString('es-ES', { useGrouping: 'always' })} €`
   return (
-    <Datos>
-      <Dato valor={euros(c.tarifa)} etiqueta="Tu tarifa" sub={`${c.dias} días, ${c.personas} persona${c.personas === 1 ? '' : 's'}`} />
-      <Dato valor={c.total === null ? 'Sin decidir' : euros(c.total)} etiqueta="Su presupuesto total" />
-      {c.paraViaje !== null && <Dato valor={euros(c.paraViaje)} etiqueta="Le queda para el viaje" sub="es el tope que se le da a Claude" />}
-    </Datos>
+    <Card>
+      <h2 className="title-card">Las cuentas</h2>
+      <dl className="mt-3 space-y-2 text-[0.9375rem] tabular-nums">
+        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Su presupuesto</dt><dd>{c.total === null ? 'Sin decidir' : euros(c.total)}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Vuestra tarifa, {c.dias} días</dt><dd>{c.total === null ? '' : '−'}{euros(c.tarifa)}</dd></div>
+        {c.paraViaje !== null && <div className="flex items-baseline justify-between gap-3 border-t border-border pt-2.5"><dt className="font-medium">Para el viaje</dt><dd className="font-serif text-2xl font-medium">{euros(c.paraViaje)}</dd></div>}
+      </dl>
+    </Card>
+  )
+}
+
+/** Un paso del proceso: hecho, el que toca (abierto y destacado) o por venir. */
+function PasoDe({ n, titulo, hecho, toca, texto, children }: { n: number; titulo: string; hecho: boolean; toca: boolean; texto: string; children?: ReactNode }) {
+  return (
+    <li className="relative pl-14 not-last:pb-7" aria-current={toca ? 'step' : undefined}>
+      <span className={cn('absolute bottom-1 left-[1.1875rem] top-11 w-0.5 rounded-full in-[li:last-child]:hidden', hecho ? 'bg-primary' : 'bg-border')} aria-hidden="true" />
+      <span className={cn('absolute left-0 top-0 grid size-10 place-items-center rounded-full font-semibold tabular-nums', hecho ? 'bg-primary text-primary-foreground' : toca ? 'border-2 border-primary bg-primary-soft text-accent-foreground' : 'bg-secondary text-muted-foreground')} aria-hidden="true">{hecho ? <Check className="size-5" strokeWidth={3} /> : n}</span>
+      <h3 className={cn('pt-1.5 font-serif text-xl font-medium leading-tight', !hecho && !toca && 'text-muted-foreground')}>{titulo}{hecho && <span className="sr-only"> (hecho)</span>}</h3>
+      <p className="mt-1 text-[0.9375rem] text-muted-foreground">{texto}</p>
+      {children && <div className="mt-3.5 flex flex-wrap items-end gap-2">{children}</div>}
+    </li>
   )
 }
 
@@ -158,6 +190,8 @@ function Preparar({ s }: { s: AdminRequest }) {
   const [confirmar, setConfirmar] = useState(false)
   // Solo los propios, los últimos creados primero: el de Claude acaba de nacer.
   const mios = (viajes ?? []).filter(v => v.user_id === user?.id).sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const hechos = [!!propuesta || !!s.trip_id, propuesta?.accion === 'crear' || !!s.trip_id, !!s.trip_id, s.status === 'entregada']
+  const toca = hechos.indexOf(false), porElegir = !!propuesta?.lista_at && !propuesta.accion
 
   async function copiar() {
     try {
@@ -177,32 +211,28 @@ function Preparar({ s }: { s: AdminRequest }) {
 
   return (
     <Section title="Preparar el viaje">
-      <Card className="space-y-6">
-        <div>
-          <h3 className="title-card">1. Pásaselo a Claude</h3>
-          <p className="mb-3 mt-1 text-sm text-muted-foreground">Copia el encargo, sin su nombre, correo ni teléfono, y pégalo en un chat nuevo con los conectores y la búsqueda web activados. Investiga y deja una propuesta; todavía no crea nada.</p>
-          <Button variant={s.trip_id || propuesta ? 'outline' : 'primary'} onClick={copiar}><Copy aria-hidden="true" />Copiar para Claude</Button>
-        </div>
-        <div>
-          <h3 className="title-card">2. Elige en su propuesta</h3>
-          <p className="mb-3 mt-1 text-sm text-muted-foreground">
-            {!propuesta ? 'Cuando la termine, la verás aquí con opciones para marcar.'
+      <Card asChild>
+        <ol>
+          <PasoDe n={1} titulo="Pásaselo a Claude" hecho={hechos[0]} toca={toca === 0}
+            texto={hechos[0] ? 'Ya tiene el encargo.' : 'Pégalo en un chat nuevo con los conectores y la búsqueda web activados. No lleva su nombre, correo ni teléfono.'}>
+            <Button variant={toca === 0 ? 'primary' : 'ghost'} size={toca === 0 ? 'md' : 'sm'} className={cn(toca !== 0 && '-ml-3')} onClick={copiar}><Copy aria-hidden="true" />{hechos[0] ? 'Copiar otra vez para Claude' : 'Copiar para Claude'}</Button>
+          </PasoDe>
+          <PasoDe n={2} titulo="Elige en su propuesta" hecho={hechos[1]} toca={toca === 1}
+            texto={!propuesta ? hechos[1] ? 'Se hizo sin propuesta.' : 'Cuando la termine, aparecerá aquí.'
               : !propuesta.lista_at ? 'Claude la está preparando.'
-                : propuesta.accion === 'crear' ? 'Contestada: le has dicho que cree el viaje.'
-                  : propuesta.accion === 'rehacer' ? 'Contestada: le has pedido otra. Aparecerá aquí cuando la termine.'
-                    : 'Está lista. Marca lo que prefieras y copia la respuesta para Claude.'}
-          </p>
-          {propuesta && (
-            <Button asChild variant={propuesta.lista_at && !propuesta.accion ? 'primary' : 'outline'}>
-              <Link to={`/admin/solicitudes/${s.id}/propuesta`}><ListChecks aria-hidden="true" />{propuesta.lista_at && !propuesta.accion ? 'Ver y elegir' : 'Ver la propuesta'}</Link>
-            </Button>
-          )}
-        </div>
-        <div>
-          <h3 className="title-card">3. Enlaza el viaje</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Claude lo enlaza solo al crearlo. Si no lo ha hecho, elígelo aquí.</p>
-          <div className="mt-3 flex flex-wrap items-end gap-2">
-            <Field label="Viaje de esta solicitud" className="min-w-0 flex-1 basis-60">
+                : propuesta.accion === 'crear' ? 'Le has dicho que cree el viaje.'
+                  : propuesta.accion === 'rehacer' ? 'Le has pedido otra. Aparecerá aquí cuando la termine.'
+                    : 'Está lista: elige lo que prefieras y pide los cambios que quieras.'}>
+            {propuesta && (
+              <Button asChild variant={porElegir && toca === 1 ? 'primary' : 'outline'}>
+                <Link to={`/admin/solicitudes/${s.id}/propuesta`}><ListChecks aria-hidden="true" />{porElegir ? 'Ver y elegir' : 'Ver la propuesta'}</Link>
+              </Button>
+            )}
+          </PasoDe>
+          <PasoDe n={3} titulo="Revisa el viaje" hecho={hechos[2]} toca={toca === 2}
+            texto={s.trip_id ? `«${s.trip_name ?? 'El viaje'}» ya está enlazado. Repásalo antes de entregarlo.` : 'Claude lo enlaza solo al crearlo. Si no lo ha hecho, elígelo aquí.'}>
+            {s.trip_id && <Button asChild variant={s.status === 'entregada' ? 'outline' : 'primary'} className="h-11"><Link to={`/trips/${s.trip_id}`}><ExternalLink aria-hidden="true" />Abrir y revisar</Link></Button>}
+            <Field label={s.trip_id ? 'Cambiar de viaje' : 'Viaje de esta solicitud'} className="min-w-0 flex-1 basis-60">
               <Select
                 value={s.trip_id ?? ''} disabled={cambiar.isPending}
                 onChange={e => e.target.value && cambiar.mutate({ p_trip: e.target.value, ...(s.status === 'aceptada' && { p_status: 'en_revision' }) })}
@@ -211,25 +241,19 @@ function Preparar({ s }: { s: AdminRequest }) {
                 {mios.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </Select>
             </Field>
-            {s.trip_id && <Button asChild variant="outline" className="h-11"><Link to={`/trips/${s.trip_id}`}>Abrir y revisar</Link></Button>}
-          </div>
-        </div>
-        <div>
-          <h3 className="title-card">4. Entrégalo</h3>
-          <p className="mb-3 mt-1 text-sm text-muted-foreground">
-            {s.trip_id ? 'Cuando esté revisado, invita al cliente. Podrá verlo, no cambiarlo.' : 'Primero enlaza el viaje.'}
-          </p>
-          <Button variant={s.trip_id && s.status !== 'entregada' ? 'primary' : 'outline'} disabled={!s.trip_id || !s.correo} onClick={() => setConfirmar(true)}>
-            <Send aria-hidden="true" />{s.status === 'entregada' ? 'Volver a invitar' : 'Invitar al cliente'}
-          </Button>
-          <Confirm
-            open={confirmar} onOpenChange={setConfirmar} loading={compartir.isPending}
-            title={`¿Invitar a ${s.nombre}?`}
-            description={`Le llegará un correo a ${s.correo} para ver «${s.trip_name}».`}
-            confirmLabel="Invitar" onConfirm={invitar}
-          />
-        </div>
+          </PasoDe>
+          <PasoDe n={4} titulo="Entrégalo" hecho={hechos[3]} toca={toca === 3}
+            texto={hechos[3] ? 'El cliente está invitado. Puede verlo, no cambiarlo.' : s.trip_id ? 'Cuando esté revisado, invita al cliente. Podrá verlo, no cambiarlo.' : 'Le llegará una invitación por correo.'}>
+            {s.trip_id && <Button variant={hechos[3] ? 'ghost' : 'outline'} size={hechos[3] ? 'sm' : 'md'} className={cn(hechos[3] && '-ml-3')} disabled={!s.correo} onClick={() => setConfirmar(true)}><Send aria-hidden="true" />{hechos[3] ? 'Volver a invitar' : 'Invitar al cliente'}</Button>}
+          </PasoDe>
+        </ol>
       </Card>
+      <Confirm
+        open={confirmar} onOpenChange={setConfirmar} loading={compartir.isPending}
+        title={`¿Invitar a ${s.nombre}?`}
+        description={`Le llegará un correo a ${s.correo} para ver «${s.trip_name}».`}
+        confirmLabel="Invitar" onConfirm={invitar}
+      />
     </Section>
   )
 }
