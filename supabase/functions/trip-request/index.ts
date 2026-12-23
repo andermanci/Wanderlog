@@ -14,7 +14,7 @@
 // Secretos: TURNSTILE_SECRET, GMAIL_USER, GMAIL_APP_PASSWORD, APP_URL y,
 //   opcional, REQUESTS_NOTIFY_EMAIL (si falta, se avisa a GMAIL_USER).
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { enviarCorreo, escapeHtml, remitente } from '../_shared/mail.ts'
 import { MARCA } from '../_shared/marca.ts'
 import {
@@ -24,6 +24,9 @@ import {
 const TURNSTILE_SECRET = Deno.env.get('TURNSTILE_SECRET') ?? ''
 const AVISAR_A = Deno.env.get('REQUESTS_NOTIFY_EMAIL') || remitente
 const APP_URL = (Deno.env.get('APP_URL') ?? '').replace(/\/$/, '')
+// La demo comparte base de datos y funciones, pero el panel de solicitudes puede
+// estar solo en ella: el enlace del correo vuelve a la web desde la que se envió.
+const DEMO = 'https://demo--ajviajes.netlify.app'
 const MAX_CUERPO = 40_000
 
 const corsHeaders = {
@@ -36,6 +39,24 @@ const json = (body: unknown, status = 200) =>
 
 const esUuid = (x: unknown): x is string =>
   typeof x === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x)
+
+// Una sesión de administración vale como prueba de que no es un robot, y permite
+// probar el recorrido entero antes de abrir el formulario al público. Los tokens
+// de aplicaciones OAuth (el conector de Claude, con `client_id`) no valen.
+async function esAdmin(req: Request, db: SupabaseClient): Promise<boolean> {
+  const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+  let datos: { role?: string; client_id?: string }
+  try {
+    datos = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+  } catch { return false }
+  if (datos.role !== 'authenticated' || datos.client_id) return false
+  // Lo de arriba solo descarta; quien valida la firma es getUser.
+  const { data: { user } } = await db.auth.getUser(jwt)
+  if (!user) return false
+  const { data, error } = await db.from('app_admins').select('user_id').eq('user_id', user.id).maybeSingle()
+  if (error) throw error
+  return !!data
+}
 
 async function esPersona(token: unknown): Promise<boolean> {
   if (typeof token !== 'string' || !token || token.length > 2048) return false
@@ -50,8 +71,8 @@ async function esPersona(token: unknown): Promise<boolean> {
 
 // Solo el resumen: ni alergias, ni movilidad, ni textos libres largos. Un buzón
 // no es sitio para datos de salud; las respuestas enteras están en el panel.
-async function avisar(id: string, r: Respuestas) {
-  const url = APP_URL ? `${APP_URL}/admin/solicitudes/${id}` : ''
+async function avisar(id: string, r: Respuestas, web: string) {
+  const url = web ? `${web}/admin/solicitudes/${id}` : ''
   const filas: [string, string][] = [
     ['Destino', textoDestino(r)], ['Fechas', textoFechas(r)], ['Grupo', textoGrupo(r)], ['Presupuesto', textoPresupuesto(r)],
     ['Contacto', [r.correo, r.telefono].filter(Boolean).join(' · ')],
@@ -81,8 +102,11 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
   try {
-    // Sin antispam no se abre: mejor cerrado que coladero.
-    if (!TURNSTILE_SECRET) {
+    const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+    const admin = await esAdmin(req, db)
+
+    // Sin antispam no se abre al público: mejor cerrado que coladero.
+    if (!TURNSTILE_SECRET && !admin) {
       console.error('[trip-request] falta TURNSTILE_SECRET')
       return json({ error: 'El formulario todavía no está abierto.' }, 503)
     }
@@ -103,11 +127,10 @@ Deno.serve(async (req) => {
     const pendiente = primerPendiente(r, hoy)
     if (pendiente) return json({ error: pendiente.motivo }, 400)
 
-    if (!await esPersona(cuerpo.token)) {
+    if (!admin && !await esPersona(cuerpo.token)) {
       return json({ error: 'No hemos podido comprobar que eres una persona. Espera un momento y vuelve a pulsar.' }, 403)
     }
 
-    const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
     const id = cuerpo.id.toLowerCase()
     const { data: resultado, error } = await db.rpc('trip_request_create', {
       p_id: id, p_nombre: r.nombre, p_correo: r.correo, p_telefono: r.telefono,
@@ -119,7 +142,7 @@ Deno.serve(async (req) => {
 
     if (resultado === 'creada') {
       // Ya está guardada: si el correo falla, se ve igual en el panel.
-      const aviso = avisar(id, r)
+      const aviso = avisar(id, r, req.headers.get('Origin') === DEMO ? DEMO : APP_URL)
         .then(() => db.rpc('trip_request_notified', { p_id: id }))
         .then(({ error }) => { if (error) throw error })
         .catch(e => console.error('[trip-request] aviso sin enviar', id, e instanceof Error ? e.message : e))

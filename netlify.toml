@@ -29,7 +29,8 @@
   # Es la red de seguridad, no un descuido.
 
 # La rama `demo` (demo--ajviajes.netlify.app) usa la base de datos de verdad:
-# el formulario de viajes a medida va allí en modo prueba y no envía nada.
+# el formulario de viajes a medida va allí en modo prueba, y solo envía de
+# verdad si quien lo rellena administra la app.
 [context.demo.environment]
   VITE_SOLICITUD_PRUEBA = "1"
 
