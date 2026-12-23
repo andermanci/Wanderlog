@@ -1130,6 +1130,13 @@ export type Database = {
         Args: { p_request: string }
         Returns: AdminProposal[]
       }
+      admin_proposal_link: { Args: { p_request: string }; Returns: ProposalLink[] }
+      admin_proposal_share: { Args: { p_request: string; p_proposal: string }; Returns: undefined }
+      admin_proposal_unshare: { Args: { p_request: string }; Returns: undefined }
+      admin_proposal_taken: { Args: { p_request: string }; Returns: undefined }
+      client_proposal: { Args: { p_token: string }; Returns: ClientProposal | null }
+      client_proposal_photos: { Args: { p_token: string; p_claves: string[] }; Returns: string[] }
+      client_proposal_answer: { Args: { p_token: string; p_proposal: string; p_marcas: Marcas; p_enviar?: boolean }; Returns: undefined }
       admin_proposal_answer: {
         Args: { p_id: string; p_marcas: Marcas; p_accion?: Accion }
         Returns: undefined
@@ -1345,6 +1352,32 @@ export interface AdminProposal {
   respondida_at: string | null
   created_at: string
   updated_at: string
+}
+
+/** El enlace con el que el cliente ve una versión, y lo que ha contestado. */
+export interface ProposalLink {
+  proposal_id: string
+  token: string
+  marcas: unknown
+  caduca_at: string
+  vista_at: string | null
+  enviada_at: string | null
+  pasada_at: string | null
+  updated_at: string
+}
+
+/** Lo que recibe el cliente: la propuesta sin lo interno. */
+export interface ClientProposal {
+  id: string
+  content: unknown
+  destino: string
+  guardada_at: string
+  marcas: unknown
+  enviada_at: string | null
+  fotos_de: string | null
+  /** Lo mira quien lo ha compartido. */
+  mia: boolean
+  cerrada: boolean
 }
 
 export interface AdminUserRow {

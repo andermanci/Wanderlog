@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { Check, Copy, Pencil, Sparkles, RefreshCw } from 'lucide-react'
+import { Check, Copy, Pencil, RefreshCw, Send, Sparkles } from 'lucide-react'
 import { Button, Card, Notice, Textarea } from '@/design'
 import { cn, formatDate } from '@/lib/utils'
 import { cambios, elegida, obligaARehacer, type Accion, type Aviso, type Propuesta } from '../../../../supabase/functions/_shared/propuesta'
@@ -21,18 +21,24 @@ function Plegable({ titulo, children }: { titulo: string; children: ReactNode })
 export const ListaAvisos = ({ xs }: { xs: Aviso[] }) => <ul className="mt-2 list-disc space-y-1 pl-5">{xs.map((a, i) => <li key={i}>{a.fecha && <span className="font-medium">{formatDate(a.fecha, 'EEE d')}: </span>}{a.texto}</li>)}</ul>
 
 /** El final: cómo queda, cuánto cuesta y qué tiene que hacer Claude. */
-export function Repaso({ p, suma, tope, ir, previa, respondida, texto, guardar }: {
-  p: Propuesta; suma: number; tope: number | null; ir: (paso: string) => void; previa: Accion | null; respondida: boolean
-  texto: (a: Accion) => string; guardar: (a: Accion) => Promise<unknown>
+export function Repaso({ p, suma, tope, ir, previa = null, respondida, texto, guardar }: {
+  p: Propuesta; suma: number; tope: number | null; ir: (paso: string) => void; previa?: Accion | null; respondida: boolean
+  /** Lo que se copia para Claude. El cliente no copia nada: lo envía. */
+  texto?: (a: Accion) => string; guardar: (a: Accion) => Promise<unknown>
 }) {
-  const { m, marcar, cerrada, pais } = useEligiendo()
+  const { m, marcar, cerrada, cliente, pais } = useEligiendo()
   const forzada = obligaARehacer(p, m), lista = cambios(p, m), sinResponder = p.preguntas.filter(q => !m.preguntas[q.id]?.trim()).length
   const [elige, setElige] = useState<Accion>(previa ?? 'crear'), [enviando, setEnviando] = useState(false)
   const accion = forzada ? 'rehacer' : elige
   const ruta = p.rutas.find(r => r.id === m.ruta) ?? p.rutas[0], fechas = p.fechas.find(f => f.id === m.fechas) ?? p.fechas[0]
   const cuentas = p.dinero.reduce((s, d) => s + d.importe, 0), dif = suma - Math.round(cuentas), leves = p.avisos.filter(a => a.nivel === 'leve')
 
+  async function enviar() {
+    setEnviando(true)
+    try { await guardar(accion); window.scrollTo(0, 0) } catch (e) { toast.error((e as { message?: string } | null)?.message || 'No se ha podido enviar. Inténtalo otra vez.') } finally { setEnviando(false) }
+  }
   async function responder() {
+    if (!texto) return
     setEnviando(true)
     // Se copia antes de guardar: tras una espera, Safari ya no deja.
     const copiado = await navigator.clipboard.writeText(texto(accion)).then(() => true, () => false)
@@ -56,7 +62,8 @@ export function Repaso({ p, suma, tope, ir, previa, respondida, texto, guardar }
   ]
   return (
     <div className="space-y-8">
-      {respondida && <Notice tone="success" icon={Check} title={previa === 'crear' ? 'Le has dicho que cree el viaje' : 'Le has pedido otra propuesta'}>Pega la respuesta en el chat de Claude. Si cambias algo aquí, tendrás que volver a copiarla.</Notice>}
+      {respondida && cliente && <Notice tone="success" icon={Check} title="Nos ha llegado tu respuesta">La miramos y te escribimos con el siguiente paso. Si cambias algo aquí, acuérdate de enviarla otra vez.</Notice>}
+      {respondida && !cliente && <Notice tone="success" icon={Check} title={previa === 'crear' ? 'Le has dicho que cree el viaje' : 'Le has pedido otra propuesta'}>Pega la respuesta en el chat de Claude. Si cambias algo aquí, tendrás que volver a copiarla.</Notice>}
       {p.bases.length > 0 && !forzada && (
         <ul className="no-scrollbar -mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0" aria-label="Alojamientos elegidos">
           {p.bases.map(b => {
@@ -81,7 +88,7 @@ export function Repaso({ p, suma, tope, ir, previa, respondida, texto, guardar }
         </dl>
       </Card>
       <section>
-        <h2 className="title-section">{lista.length ? 'Lo que le vas a decir a Claude' : 'Aceptas todo lo recomendado'}</h2>
+        <h2 className="title-section">{!lista.length ? 'Aceptas todo lo recomendado' : cliente ? 'Lo que nos vas a decir' : 'Lo que le vas a decir a Claude'}</h2>
         {lista.length > 0 && <ul className="mt-3 space-y-2 break-words text-[0.9375rem]">{lista.map((c, i) => <li key={i} className="flex gap-2.5"><Check className="mt-1 size-4 shrink-0 text-accent-foreground" aria-hidden="true" /><span className="min-w-0">{c}</span></li>)}</ul>}
         <label htmlFor="general" className="mb-2 mt-5 block font-medium">¿Algo más, del viaje entero?</label>
         <Textarea id="general" disabled={cerrada} rows={3} maxLength={5000} value={m.general} placeholder="Lo que quieras cambiar del viaje en general" onChange={e => { const general = e.target.value; marcar(() => ({ general })) }} />
@@ -98,7 +105,7 @@ export function Repaso({ p, suma, tope, ir, previa, respondida, texto, guardar }
                 </div>
               ))}
               {dif !== 0 && <div className="flex justify-between gap-4 text-accent-foreground"><dt>Con lo que has elegido</dt><dd className="tabular-nums">{diferencia(dif)}</dd></div>}
-              <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3 font-semibold"><dt>Total, sin vuestra tarifa</dt><dd className="font-serif text-2xl font-medium tabular-nums">{euros(suma)}</dd></div>
+              <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3 font-semibold"><dt>{cliente ? 'Total del viaje, sin nuestra tarifa' : 'Total, sin vuestra tarifa'}</dt><dd className="font-serif text-2xl font-medium tabular-nums">{euros(suma)}</dd></div>
             </dl>
             {tope !== null && (suma > tope
               ? <Notice tone="danger" className="mt-4">Se pasa {euros(suma - tope)} de los {euros(tope)} que tienen para el viaje.</Notice>
@@ -107,7 +114,7 @@ export function Repaso({ p, suma, tope, ir, previa, respondida, texto, guardar }
           {forzada && <p className="mt-2 text-sm text-muted-foreground">Son las cuentas de la ruta y las fechas recomendadas. Las de tu elección llegarán con la propuesta nueva.</p>}
         </section>
       )}
-      {(leves.length > 0 || p.dudas.length > 0 || p.fuentes.length > 0) && (
+      {!cliente && (leves.length > 0 || p.dudas.length > 0 || p.fuentes.length > 0) && (
         <section className="space-y-3">
           <h2 className="title-section">Solo para vosotros</h2>
           {p.dudas.length > 0 && <Plegable titulo={`Lo que no ha podido confirmar (${p.dudas.length})`}><ul className="list-disc space-y-1.5 pl-5">{p.dudas.map((d, i) => <li key={i}>{d}</li>)}</ul></Plegable>}
@@ -115,7 +122,15 @@ export function Repaso({ p, suma, tope, ir, previa, respondida, texto, guardar }
           {p.fuentes.length > 0 && <Plegable titulo={`De dónde lo ha sacado (${p.fuentes.length})`}><ul className="space-y-2">{p.fuentes.map((f, i) => <li key={i} className="break-words"><a href={f.url} target="_blank" rel="noreferrer" className="font-medium text-accent-foreground hover:underline">{f.titulo}</a>{f.para && <span className="block text-muted-foreground">{f.para}</span>}</li>)}</ul></Plegable>}
         </section>
       )}
-      {!cerrada && (
+      {!cerrada && cliente && !respondida && (
+        <section className="space-y-4">
+          {forzada && <Notice tone="info">Has elegido otra ruta u otras fechas. Con tu respuesta te preparamos una propuesta nueva.</Notice>}
+          {sinResponder > 0 && <Notice tone="info" action={<Button variant="outline" size="sm" onClick={() => ir('preguntas')}>Contestar</Button>}>{sinResponder === 1 ? 'Queda una pregunta sin contestar.' : `Quedan ${sinResponder} preguntas sin contestar.`} Puedes dejarlas así.</Notice>}
+          <Button variant="primary" size="lg" block loading={enviando} onClick={enviar}><Send aria-hidden="true" />Enviar mi respuesta</Button>
+          <p className="text-center text-sm text-muted-foreground">No reservas ni pagas nada: solo nos dices qué prefieres.</p>
+        </section>
+      )}
+      {!cerrada && !cliente && (
         <section className="space-y-4">
           <fieldset>
             <legend className="title-section mb-3">¿Qué hace ahora Claude?</legend>

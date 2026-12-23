@@ -54,6 +54,14 @@
     Content-Type = "application/octet-stream"
     Content-Disposition = "attachment; filename=\"Anadir a Wanderlog.shortcut\""
 
+# La propuesta del cliente lleva el secreto en la dirección: ni buscadores ni
+# que otras webs la reciban al pulsar un enlace.
+[[headers]]
+  for = "/propuesta/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Referrer-Policy = "no-referrer"
+
 # SPA fallback: cualquier ruta sirve index.html y React Router resuelve.
 # Sin esto, recargar /dashboard, /trips/:id/map o /auth/callback da 404.
 [[redirects]]

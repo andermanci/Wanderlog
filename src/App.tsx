@@ -32,6 +32,7 @@ const page = <T extends Record<string, unknown>, K extends keyof T>(load: () => 
 const PrivacidadPage = page(() => import('@/features/auth/PrivacidadPage'), 'PrivacidadPage')
 const InvitePage = page(() => import('@/features/auth/InvitePage'), 'InvitePage')
 const RequestPage = page(() => import('@/features/request/RequestPage'), 'RequestPage')
+const ClientProposalPage = page(() => import('@/features/propuesta-cliente/ClientProposalPage'), 'ClientProposalPage')
 const ConsentPage = page(() => import('@/features/auth/ConsentPage'), 'ConsentPage')
 const RevolutCallback = page(() => import('@/features/money/RevolutCallback'), 'RevolutCallback')
 const TripsHome = page(() => import('@/features/trips/TripsHome'), 'TripsHome')
@@ -91,7 +92,7 @@ const CACHE_SCHEMA = '1'
 
 function PageFallback() {
   // Si lo que carga es la portada o la solicitud, sin un destello en oscuro antes.
-  const publica = ['/', '/solicitar'].includes(window.location.pathname)
+  const publica = ['/', '/solicitar'].includes(window.location.pathname) || window.location.pathname.startsWith('/propuesta/')
   useSiempreClaro(publica && !useAuthStore.getState().session)
   return (
     <div className="p-4 space-y-3 max-w-4xl mx-auto w-full">
@@ -186,6 +187,8 @@ export default function App() {
           <Route path="/invite/:token" element={<InvitePage />} />
           {/* Solicitud de un viaje a medida: pública, sin cuenta. */}
           <Route path="/solicitar" element={<RequestPage />} />
+          {/* La propuesta que elige el cliente: pública, con enlace secreto. */}
+          <Route path="/propuesta/:token" element={<ClientProposalPage />} />
           {/* Permiso para una aplicación externa (el conector de Claude). Supabase
               Auth manda aquí; si no hay sesión, la propia página lleva al acceso. */}
           <Route path="/oauth/consent" element={<ConsentPage />} />

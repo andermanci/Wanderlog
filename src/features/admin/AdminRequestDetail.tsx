@@ -12,6 +12,7 @@ import type { AdminRequest } from '@/types/database'
 import { bloques, cuentas, resumenGrupo, textoDestino, textoPresupuesto } from '../../../supabase/functions/_shared/tripRequest'
 import { textoParaClaude } from '../../../supabase/functions/_shared/encargo'
 import { TablaSkeleton } from './piezas'
+import { EnlaceCliente } from './propuesta/EnlaceCliente'
 import { FotoSitio } from './propuesta/Foto'
 import { euros } from './propuesta/formato'
 import { ESTADOS, fechasCortas, fotoDestino, nochesDe } from './solicitudes'
@@ -228,6 +229,7 @@ function Preparar({ s }: { s: AdminRequest }) {
                 <Link to={`/admin/solicitudes/${s.id}/propuesta`}><ListChecks aria-hidden="true" />{porElegir ? 'Ver y elegir' : 'Ver la propuesta'}</Link>
               </Button>
             )}
+            {propuesta && <EnlaceCliente s={s} f={propuesta} />}
           </PasoDe>
           <PasoDe n={3} titulo="Revisa el viaje" hecho={hechos[2]} toca={toca === 2}
             texto={s.trip_id ? `«${s.trip_name ?? 'El viaje'}» ya está enlazado. Repásalo antes de entregarlo.` : 'Claude lo enlaza solo al crearlo. Si no lo ha hecho, elígelo aquí.'}>

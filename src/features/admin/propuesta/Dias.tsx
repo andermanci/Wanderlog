@@ -123,7 +123,7 @@ export function Descuadres({ avisos, className }: { avisos: Aviso[]; className?:
   return (
     <Notice tone="warning" icon={TriangleAlert} title="Con lo que has elegido" className={className}>
       <ul className="space-y-1">{avisos.map((a, i) => <li key={i}>{a.texto}</li>)}</ul>
-      <p className="mt-1">Puedes dejarlo así: Claude reajustará el día.</p>
+      <p className="mt-1">Puedes dejarlo así: el día se reajustará.</p>
     </Notice>
   )
 }

@@ -185,8 +185,23 @@ export function limpiarMarcas(x: unknown): Marcas {
   const m = obj(x)
   const mapa = (v: unknown, max: number) => Object.fromEntries(Object.entries(obj(v)).map(([k, t]) => [k, typeof t === 'string' ? t.slice(0, max) : '']).filter(([, t]) => t.trim())) as Record<string, string>
   return {
-    ruta: texto(m.ruta, 20) || null, fechas: texto(m.fechas, 20) || null, elige: mapa(m.elige, 20), notas: mapa(m.notas, 1000),
-    ajustes: textos(m.ajustes, 8, 20), preguntas: mapa(m.preguntas, 1000), general: typeof m.general === 'string' ? m.general.slice(0, 5000) : '',
+    ruta: texto(m.ruta, 20) || null, fechas: texto(m.fechas, 20) || null, elige: mapa(m.elige, 20), notas: mapa(m.notas, 2500),
+    ajustes: textos(m.ajustes, 8, 20), preguntas: mapa(m.preguntas, 2500), general: typeof m.general === 'string' ? m.general.slice(0, 11000) : '',
+  }
+}
+
+/** Lo que ha contestado el cliente, sumado a lo propio. Sus textos van marcados como suyos: Claude no los toma por órdenes. */
+export const DEL_CLIENTE = 'El cliente dice: '
+export function conCliente(p: Propuesta, mias: Marcas, suyas: Marcas): Marcas {
+  const cita = (t: string) => `${DEL_CLIENTE}«${t.trim().replace(/[«»]/g, '"')}»`
+  const suma = (a: string | undefined, b: string) => !b.trim() ? a ?? '' : a?.includes(cita(b)) ? a : [a?.trim(), cita(b)].filter(Boolean).join('\n')
+  const preguntas = { ...mias.preguntas }
+  for (const q of p.preguntas) { const r = suyas.preguntas[q.id]; if (r) preguntas[q.id] = q.opciones.includes(r) ? r : suma(preguntas[q.id], r) }
+  const notas = { ...mias.notas }
+  for (const [k, t] of Object.entries(suyas.notas)) notas[k] = suma(notas[k], t)
+  return {
+    ruta: suyas.ruta ?? mias.ruta, fechas: suyas.fechas ?? mias.fechas, elige: { ...mias.elige, ...suyas.elige }, notas, preguntas,
+    ajustes: [...new Set([...mias.ajustes, ...suyas.ajustes])], general: suma(mias.general, suyas.general),
   }
 }
 

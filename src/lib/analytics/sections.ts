@@ -76,7 +76,7 @@ export function seccionDe(path: string): string {
   if (path === '/dashboard') return 'dashboard'
   if (path.startsWith('/login') || path.startsWith('/auth')) return 'acceso'
   if (path.startsWith('/invite')) return 'invitacion'
-  if (path.startsWith('/solicitar')) return 'solicitud'
+  if (path.startsWith('/solicitar') || path.startsWith('/propuesta/')) return 'solicitud'
   if (path.startsWith('/calendar')) return 'calendario'
   if (path.startsWith('/settings')) return 'ajustes'
   if (path.startsWith('/import')) return 'importar'

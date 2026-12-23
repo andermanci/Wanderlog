@@ -1,8 +1,12 @@
+import { createContext, useContext } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { placePhoto, searchPlaces } from '@/lib/googlePlaces'
 import { copyPlacePhoto } from '@/lib/queries/itinerary'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/store/authStore'
+import type { Propuesta } from '../../../../supabase/functions/_shared/propuesta'
+import { ciudadesDe, nombreCiudad } from './ciudades'
+import { sitioDe } from './elecciones'
 import { km, type Punto } from '../../../../supabase/functions/_shared/ruta'
 
 // Las fotos de la propuesta. Cada una se le pide a Google UNA vez: se copia a
@@ -54,22 +58,45 @@ async function deGoogle(s: Sitio): Promise<string | null> {
   return h.photoUrl ?? null
 }
 
+/** En el enlace del cliente no hay sesión: solo salen las fotos ya copiadas, sin preguntar a Google. */
+export const FotosCopiadas = createContext<{ de: string | null; claves: Set<string> | undefined } | null>(null)
+
+/** Todos los sitios de una propuesta que llevan foto. */
+function sitiosDe(p: Propuesta, pais: string): Sitio[] {
+  const ciudades = ciudadesDe(p)
+  const lugares = [...p.bases.map(b => b.lugar), ...p.rutas.flatMap(r => r.noches.map(n => n.lugar))].map(nombreCiudad)
+  const todos = [
+    ...lugares.map((l): Sitio => ({ busca: `${l}, ${pais}`, cerca: ciudades.get(l), radio: 80 })),
+    ...p.bases.flatMap(b => b.opciones.map(o => sitioDe(o, `${nombreCiudad(b.lugar)}, ${pais}`))),
+    ...p.dias.flatMap(d => d.bloques.flatMap(b => b.opciones.map(o => sitioDe(o)))),
+  ]
+  return [...new Map(todos.map(x => [claveDe(x), x])).values()].filter(claveDe)
+}
+export const clavesDe = (p: Propuesta, pais: string) => sitiosDe(p, pais).map(claveDe)
+
+const consulta = (qc: QueryClient, uid: string | undefined, s: Sitio, clave = claveDe(s)) => ({
+  queryKey: ['admin', 'foto', clave], staleTime: Infinity, gcTime: Infinity, retry: false,
+  queryFn: async () => {
+    const carpeta = `${uid}/propuestas`, path = `${carpeta}/${clave}`
+    if ((await guardadas(qc, carpeta)).includes(clave)) return supabase.storage.from('attachments').getPublicUrl(path).data.publicUrl
+    if (sinFoto().includes(clave)) return null
+    return turno(async () => {
+      const uri = await deGoogle(s)
+      if (uri) return copyPlacePhoto(uri, path)
+      localStorage.setItem(SIN_FOTO, JSON.stringify([...sinFoto(), clave].slice(-400)))
+      return null
+    })
+  },
+})
+
+/** El cliente solo ve fotos ya copiadas: al compartir se copian las que falten. */
+export const copiarFotos = (qc: QueryClient, uid: string, p: Propuesta, pais: string) =>
+  Promise.allSettled(sitiosDe(p, pais).map(s => qc.fetchQuery(consulta(qc, uid, s))))
+
 /** La foto de un sitio: undefined mientras se busca, null si no hay. */
 export function useFoto(s: Sitio): string | null | undefined {
-  const qc = useQueryClient(), uid = useAuthStore(x => x.user?.id), clave = claveDe(s)
-  const { data, isPending } = useQuery({
-    queryKey: ['admin', 'foto', clave], enabled: !!clave && !!uid, staleTime: Infinity, gcTime: Infinity, retry: false,
-    queryFn: async () => {
-      const carpeta = `${uid}/propuestas`, path = `${carpeta}/${clave}`
-      if ((await guardadas(qc, carpeta)).includes(clave)) return supabase.storage.from('attachments').getPublicUrl(path).data.publicUrl
-      if (sinFoto().includes(clave)) return null
-      return turno(async () => {
-        const uri = await deGoogle(s)
-        if (uri) return copyPlacePhoto(uri, path)
-        localStorage.setItem(SIN_FOTO, JSON.stringify([...sinFoto(), clave].slice(-400)))
-        return null
-      })
-    },
-  })
+  const qc = useQueryClient(), uid = useAuthStore(x => x.user?.id), clave = claveDe(s), copiadas = useContext(FotosCopiadas)
+  const { data, isPending } = useQuery({ ...consulta(qc, uid, s), enabled: !!clave && !!uid && !copiadas })
+  if (copiadas) return !clave ? null : !copiadas.claves ? undefined : copiadas.de && copiadas.claves.has(clave) ? supabase.storage.from('attachments').getPublicUrl(`${copiadas.de}/propuestas/${clave}`).data.publicUrl : null
   return !clave ? null : isPending ? undefined : data ?? null
 }

@@ -7,12 +7,13 @@ import { fraseRevisar } from '../../../../supabase/functions/_shared/encargo'
 import { useEligiendo } from './contexto'
 
 /** Siempre a mano: pedir algo para el viaje entero, ver todo lo cambiado y cómo decírselo a Claude. */
-export function MisCambios({ p, id, respondida, error, asegurar }: { p: Propuesta; id: string; respondida: boolean; error: boolean; asegurar: () => Promise<unknown> }) {
-  const { m, marcar, cerrada } = useEligiendo()
+export function MisCambios({ p, id, respondida, error, asegurar }: { p: Propuesta; id?: string; respondida?: boolean; error: boolean; asegurar: () => Promise<unknown> }) {
+  const { m, marcar, cerrada, cliente } = useEligiendo()
   const [abierto, setAbierto] = useState(false), [copiando, setCopiando] = useState(false)
   // Lo general ya se ve en su campo.
   const lista = cambios(p, { ...m, general: '' }), n = lista.length + (m.general.trim() ? 1 : 0)
   async function copiar() {
+    if (!id) return
     setCopiando(true)
     const copiado = await navigator.clipboard.writeText(fraseRevisar(id)).then(() => true, () => false)
     try {
@@ -27,7 +28,7 @@ export function MisCambios({ p, id, respondida, error, asegurar }: { p: Propuest
         <MessageSquareText aria-hidden="true" /><span className="hidden sm:inline">Pedir cambios</span>
         {n > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-semibold tabular-nums text-primary-foreground">{n}</span>}
       </Button>
-      <Panel open={abierto} onOpenChange={setAbierto} title="Pedir cambios" description="Se guarda solo. Claude lo lee desde el conector.">
+      <Panel open={abierto} onOpenChange={setAbierto} title="Pedir cambios" description={cliente ? 'Se guarda solo. Nos llega cuando lo envías en el repaso.' : 'Se guarda solo. Claude lo lee desde el conector.'}>
         <div className="space-y-8">
           <section>
             <label htmlFor="cambio-general" className="mb-2 block font-medium">Para todo el viaje</label>
@@ -40,7 +41,7 @@ export function MisCambios({ p, id, respondida, error, asegurar }: { p: Propuest
               ? <ul className="mt-3 space-y-2.5 break-words text-[0.9375rem]">{lista.map((c, i) => <li key={i} className="flex gap-2.5"><Check className="mt-1 size-4 shrink-0 text-accent-foreground" aria-hidden="true" /><span className="min-w-0">{c}</span></li>)}</ul>
               : <p className="mt-2 text-sm text-muted-foreground">Nada todavía. En cada paso puedes elegir otra opción o escribir qué cambiarías.</p>}
           </section>
-          {!cerrada && (respondida
+          {!cerrada && id && (respondida
             ? <Notice tone="success" icon={Check} title="Ya has respondido">Claude tiene tu respuesta. Si cambias algo más, vuelve a responder en el repaso.</Notice>
             : n > 0 && (
               <section className="rounded-2xl bg-sunken p-4">

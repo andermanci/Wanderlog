@@ -6,7 +6,7 @@ import { useAuthStore } from '@/store/authStore'
 import type {
   AdminItineraryRow, AdminMetrics, AdminTripOverview, AdminTripRow,
   AdminUserRow, AdminUserTripRow, AdminEvents, DeleteUserPreviewRow,
-  AdminProposal, AdminRequest, AdminRequestRow, RequestStatus,
+  AdminProposal, AdminRequest, AdminRequestRow, ProposalLink, RequestStatus,
 } from '@/types/database'
 import type { Accion, Marcas } from '../../../supabase/functions/_shared/propuesta'
 import type { Resumen } from '@/lib/analytics/aggregate'
@@ -438,5 +438,34 @@ export function useAnswerProposal(requestId: string) {
       qc.setQueryData<AdminProposal | null>(adminKeys.propuesta(requestId), f => f && f.id === id
         ? { ...f, marcas, accion: accion ?? null, respondida_at: accion ? new Date().toISOString() : null } : f)
     },
+  })
+}
+
+/** El enlace del cliente, o null si no se ha compartido. */
+export function useProposalLink(requestId: string) {
+  return useQuery({
+    queryKey: [...adminKeys.propuesta(requestId), 'enlace'],
+    staleTime: 0, refetchOnWindowFocus: 'always',
+    queryFn: async (): Promise<ProposalLink | null> => {
+      const { data, error } = await supabase.rpc('admin_proposal_link', { p_request: requestId })
+      // Sin la migración 072 todavía no hay enlaces: no es un fallo.
+      if (error?.code === 'PGRST202') return null
+      if (error) throw error
+      return (data as ProposalLink[])[0] ?? null
+    },
+  })
+}
+
+type Gesto = { hacer: 'compartir'; propuesta: string } | { hacer: 'retirar' } | { hacer: 'pasada' }
+export function useLinkAction(requestId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (g: Gesto) => {
+      const { error } = g.hacer === 'compartir' ? await supabase.rpc('admin_proposal_share', { p_request: requestId, p_proposal: g.propuesta })
+        : await supabase.rpc(g.hacer === 'retirar' ? 'admin_proposal_unshare' : 'admin_proposal_taken', { p_request: requestId })
+      if (error) throw error
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: adminKeys.propuesta(requestId) }),
+    onError: (e: unknown) => { toast.error((e as { message?: string } | null)?.message || 'No se ha podido hacer') },
   })
 }
