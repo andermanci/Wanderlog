@@ -12,6 +12,7 @@ interface Opciones {
   /** «Reducir movimiento»: se pinta cada estado ya terminado, sin animar. */
   quieto: boolean
   ligero: boolean
+  prisa: number
   alListo: () => void
   alFallar: () => void
 }
@@ -135,7 +136,7 @@ export class Motor {
 
     const meta = this.estado.vista === 'isla' ? 1 : 0
     const previo = this.paso
-    this.paso = this.o.quieto ? meta : meta > this.paso ? Math.min(1, this.paso + dt / 1.9) : Math.max(0, this.paso - dt / 1.5)
+    this.paso = this.o.quieto ? meta : meta > this.paso ? Math.min(1, this.paso + dt * this.o.prisa / 1.9) : Math.max(0, this.paso - dt * this.o.prisa / 1.5)
     if (previo < 0.5 && this.paso >= 0.5) this.isla.colocarCamaraLejos()
     const enGlobo = this.paso < 0.5
     this.o.velo.style.opacity = String(this.o.quieto ? 0 : suave(0.2, 0.47, this.paso) * (1 - suave(0.53, 0.85, this.paso)))

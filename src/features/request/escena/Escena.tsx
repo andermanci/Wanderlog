@@ -11,20 +11,22 @@ interface Props {
   tapado: number
   /** Píxeles que tapa el texto por abajo (portada en el móvil). */
   bajo: number
+  /** Cuánto más deprisa pasa del globo a la isla. */
+  prisa?: number
   alFallar: () => void
 }
 
 /** La escena 3D. Es decorativa: todo lo que cuenta está también en el formulario. */
-export default function Escena({ estado, etiqueta, tapado, bajo, alFallar }: Props) {
+export default function Escena({ estado, etiqueta, tapado, bajo, prisa = 1, alFallar }: Props) {
   const caja = useRef<HTMLDivElement>(null)
   const lienzo = useRef<HTMLCanvasElement>(null)
   const rotulo = useRef<HTMLDivElement>(null)
   const velo = useRef<HTMLDivElement>(null)
   const motor = useRef<Motor | null>(null)
-  const inicial = useRef({ estado, tapado, bajo, alFallar })
+  const inicial = useRef({ estado, tapado, bajo, prisa, alFallar })
   const [listo, setListo] = useState(false)
 
-  useEffect(() => { inicial.current = { estado, tapado, bajo, alFallar } })
+  useEffect(() => { inicial.current = { estado, tapado, bajo, prisa, alFallar } })
 
   useEffect(() => {
     const c = caja.current!
@@ -34,6 +36,7 @@ export default function Escena({ estado, etiqueta, tapado, bajo, alFallar }: Pro
         lienzo: lienzo.current!, etiqueta: rotulo.current!, velo: velo.current!,
         quieto: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         ligero: window.innerWidth < 768 || (navigator.hardwareConcurrency ?? 8) <= 4,
+        prisa: inicial.current.prisa,
         alListo: () => setListo(true),
         alFallar: () => inicial.current.alFallar(),
       })
@@ -47,7 +50,7 @@ export default function Escena({ estado, etiqueta, tapado, bajo, alFallar }: Pro
     m.poner(inicial.current.estado)
     const ro = new ResizeObserver(medir)
     ro.observe(c)
-    const io = new IntersectionObserver(([e]) => m.pausar(!e.isIntersecting))
+    const io = new IntersectionObserver(([e]) => m.pausar(!e.isIntersecting), { rootMargin: '-12% 0px' })
     io.observe(c)
     return () => { ro.disconnect(); io.disconnect(); m.destruir(); motor.current = null }
   }, [])

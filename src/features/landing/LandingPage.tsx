@@ -49,9 +49,14 @@ const PASOS = [
 
 /** Hueco de la escena según la pantalla: el texto va a la izquierda (ancha) o debajo. */
 function encuadrar() {
-  const ancho = window.innerWidth, alto = window.innerHeight
+  const ancho = window.innerWidth, visible = window.innerHeight
+  // La escena mide lo que la pantalla SIN la barra del navegador (lvh), para que no cambie cuando la barra se esconde.
+  const regla = document.body.appendChild(document.createElement('div'))
+  regla.style.cssText = 'position:absolute;visibility:hidden;height:100lvh'
+  const alto = regla.offsetHeight || visible
+  regla.remove()
   if (ancho >= 1024) return { ancho, alto, tapado: -520, bajo: 0, lejos: 1.25 }
-  return { ancho, alto, tapado: 0, bajo: 300, lejos: ancho >= 640 ? 1.15 : alto < 740 ? 1.5 : 1.2 }
+  return { ancho, alto, tapado: 0, bajo: 300 + Math.max(0, alto - visible), lejos: ancho >= 640 ? 1.15 : visible < 740 ? 1.5 : 1.2 }
 }
 
 /** Dónde cae el globo, con las mismas cuentas que su cámara: la imagen fija ocupa su sitio mientras carga. */
@@ -79,6 +84,7 @@ export function LandingPage() {
   const [hueco, setHueco] = useState(encuadrar)
   const historia = useRef<HTMLDivElement>(null)
   const titular = useRef<HTMLDivElement>(null)
+  const portada = useRef<HTMLElement>(null)
 
   useEffect(() => {
     // En el móvil la barra del navegador cambia el alto al bajar: solo cuenta si cambia el ancho.
@@ -96,8 +102,10 @@ export function LandingPage() {
     let cuadro = 0
     const mirar = () => {
       cuadro = 0
-      const y = window.scrollY / window.innerHeight
-      setTramo(y < 0.42 ? 0 : y < 1.3 ? 1 : 2)
+      // Contra el alto de la portada, no el de la ventana: ese cambia con la barra del navegador.
+      const y = window.scrollY / (portada.current?.offsetHeight || window.innerHeight)
+      // En el móvil no hay parada intermedia: la isla aparece ya con el viaje montado.
+      setTramo(window.innerWidth < 1024 ? (y < 0.3 ? 0 : 2) : y < 0.42 ? 0 : y < 1.3 ? 1 : 2)
       // Con fondo en cuanto la escena empieza a irse: si no, la tarjeta pasa por detrás del menú.
       setAbajo((historia.current?.getBoundingClientRect().bottom ?? Infinity) < window.innerHeight - 8)
       const luz = Math.min(1, Math.max(0, 1 - (y - 0.03) / 0.18)), t = titular.current
@@ -146,7 +154,7 @@ export function LandingPage() {
 
       <main>
         <div ref={historia} id="inicio" className="relative">
-          <div className={cn('sticky top-0 h-dvh overflow-hidden', tramo === 0 || !sinEscena ? 'bg-[#0b1024]' : 'bg-linear-to-b from-[#8cc7e8] to-[#fde8e4]')}>
+          <div className={cn('sticky top-0 h-lvh overflow-hidden', tramo === 0 || !sinEscena ? 'bg-[#0b1024]' : 'bg-linear-to-b from-[#8cc7e8] to-[#fde8e4]')}>
             {(tramo === 0 || !sinEscena) && (
               <img src={globoFijo} alt="" style={sitioDelGlobo(hueco)} className="absolute max-w-none mask-[radial-gradient(closest-side,black_88%,transparent)]" />
             )}
@@ -155,7 +163,10 @@ export function LandingPage() {
               : (
                 <SinEscena alFallar={() => setSinEscena(true)}>
                   <Suspense fallback={null}>
-                    <Escena estado={escena} etiqueta={destino.nombre} tapado={hueco.tapado} bajo={hueco.bajo} alFallar={() => setSinEscena(true)} />
+                    {/* En el móvil el dedo es para bajar: girar el globo se comía los gestos en diagonal. */}
+                    <div className="absolute inset-0 max-lg:pointer-events-none">
+                      <Escena estado={escena} etiqueta={destino.nombre} tapado={hueco.tapado} bajo={hueco.bajo} prisa={hueco.ancho < 1024 ? 1.7 : 1} alFallar={() => setSinEscena(true)} />
+                    </div>
                   </Suspense>
                 </SinEscena>
               )}
@@ -165,8 +176,8 @@ export function LandingPage() {
             )} />
           </div>
 
-          <div className="pointer-events-none relative z-10 -mt-[100dvh]">
-            <section className="flex min-h-dvh flex-col justify-end px-5 pb-12 pt-24 text-white md:px-10 lg:justify-center lg:pb-0">
+          <div className="pointer-events-none relative z-10 -mt-[100lvh]">
+            <section ref={portada} className="flex min-h-svh flex-col justify-end px-5 pb-12 pt-24 text-white md:px-10 lg:justify-center lg:pb-0">
               <div ref={titular} className="max-w-xl">
                 <h1 className="font-serif text-[2.75rem] font-medium leading-[1.02] tracking-tight md:text-7xl lg:max-w-md">Tú viajas. Nosotros lo preparamos.</h1>
                 <p className="mt-4 max-w-lg text-lg leading-relaxed text-white/85 md:mt-5 lg:max-w-md">
@@ -179,12 +190,13 @@ export function LandingPage() {
               </div>
             </section>
 
-            {/* La tarjeta se queda quieta y cambia de texto: así no cruza por encima de la isla ni del menú. */}
-            <section aria-label="Cómo funciona" className="h-[160dvh]">
-              <div className="sticky top-0 flex h-dvh items-end px-4 pb-8 md:px-10 lg:items-center lg:pb-0">
-                <div className="pointer-events-auto grid w-full max-w-md rounded-3xl bg-background p-6 shadow-float md:p-9">
+            {/* Ancha: la tarjeta se queda quieta junto a la isla y cambia de texto. Móvil: se ve la isla y una hoja sube
+                con el dedo; nada se queda clavado mientras se desliza. */}
+            <section aria-label="Cómo funciona" className="pt-[62svh] lg:h-[160svh] lg:pt-0">
+              <div className="pointer-events-auto rounded-t-[2rem] bg-[#fde8e4] px-5 pt-9 dark:bg-background md:px-10 lg:pointer-events-none lg:sticky lg:top-0 lg:flex lg:h-svh lg:items-center lg:rounded-none lg:bg-transparent lg:pt-0 lg:dark:bg-transparent">
+                <div className="grid w-full gap-8 sm:grid-cols-2 lg:pointer-events-auto lg:max-w-md lg:grid-cols-1 lg:gap-0 lg:rounded-3xl lg:bg-background lg:p-9 lg:shadow-float">
                   {PASOS.map(([titulo, texto], i) => (
-                    <div key={titulo} className={cn('col-start-1 row-start-1 transition-[opacity,translate] duration-500', Math.max(1, tramo) === i + 1 ? 'opacity-100 delay-200' : cn('opacity-0', i ? 'translate-y-3' : '-translate-y-3'))}>
+                    <div key={titulo} className={cn('lg:col-start-1 lg:row-start-1 lg:transition-[opacity,translate] lg:duration-500', Math.max(1, tramo) === i + 1 ? 'lg:opacity-100 lg:delay-200' : cn('lg:opacity-0', i ? 'lg:translate-y-3' : 'lg:-translate-y-3'))}>
                       <h2 className="font-serif text-3xl font-medium leading-[1.08] tracking-tight md:text-4xl">{titulo}</h2>
                       <p className="mt-3 text-base leading-relaxed text-muted-foreground md:text-lg">{texto}</p>
                     </div>
