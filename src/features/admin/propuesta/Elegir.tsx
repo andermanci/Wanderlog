@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Check, ExternalLink, MessageSquare, RotateCcw, Users, X, type LucideIcon } from 'lucide-react'
+import { Check, ExternalLink, Map as Mapa, MessageSquare, RotateCcw, Users, X, type LucideIcon } from 'lucide-react'
 import { Badge, Button, Textarea } from '@/design'
 import { cn } from '@/lib/utils'
 import { elegida, QUITAR, type Eleccion, type Opcion } from '../../../../supabase/functions/_shared/propuesta'
@@ -8,6 +8,7 @@ import { poner, sitioDe } from './elecciones'
 import { Galeria } from './Foto'
 import { diferencia, euros } from './formato'
 import { useFoto, type Sitio } from './fotos'
+import { idPin } from './vistas'
 
 /** Lo que se le pide a Claude sobre una cosa concreta. «abierta» deja el sitio a la vista; si no, se abre al tocarlo. */
 export function Nota({ id, de, rotulo, abierta: fija, ejemplo, children }: { id: string; de: string; rotulo?: string; abierta?: boolean; ejemplo?: string; children?: React.ReactNode }) {
@@ -50,11 +51,23 @@ export function Gente({ o }: { o: Opcion }) {
   )
 }
 
-export const Enlace = ({ o, className }: { o: Opcion; className?: string }) => o.enlace && (
-  <a href={o.enlace} target="_blank" rel="noreferrer" className={cn('inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-accent-foreground hover:underline', className)}>
-    <ExternalLink className="size-4" aria-hidden="true" />Ver<span className="sr-only"> {o.titulo}</span> en su web
-  </a>
-)
+const accion = 'inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-accent-foreground hover:underline'
+/** Su web y su sitio en el mapa: lo que haya de las dos cosas. */
+export function Enlaces({ e, o, className }: { e: Eleccion; o: Opcion; className?: string }) {
+  const abrir = useEligiendo().verMapa.opcion(idPin(e, o))
+  if (!o.enlace && !abrir) return null
+  return (
+    <span className={cn('flex flex-wrap gap-x-5', className)}>
+      {abrir && <button type="button" onClick={abrir} className={accion}><Mapa className="size-4" aria-hidden="true" />Ver<span className="sr-only"> {o.titulo}</span> en el mapa</button>}
+      {o.enlace && <a href={o.enlace} target="_blank" rel="noreferrer" className={accion}><ExternalLink className="size-4" aria-hidden="true" />Ver<span className="sr-only"> {o.titulo}</span> en su web</a>}
+    </span>
+  )
+}
+
+export function BotonMapa({ vista, children, className }: { vista: string; children: React.ReactNode; className?: string }) {
+  const abrir = useEligiendo().verMapa.vista(vista)
+  return abrir && <Button variant="secondary" className={className} onClick={abrir}><Mapa aria-hidden="true" />{children}</Button>
+}
 
 export const Marca = ({ activa, className }: { activa: boolean; className?: string }) => (
   <span className={cn('grid size-8 place-items-center rounded-full border-2 transition-all', activa ? 'scale-100 border-primary bg-primary text-primary-foreground' : 'scale-90 border-white bg-black/25', className)} aria-hidden="true">{activa && <Check className="size-4.5" strokeWidth={3} />}</span>
@@ -114,7 +127,7 @@ export function Tarjetas({ e, nombre, hotelEn, icono, noches, billete }: {
                 </span>
               )}
             </label>
-            {o.enlace && <span className="relative z-10 border-t border-border px-4"><Enlace o={o} /></span>}
+            <Enlaces e={e} o={o} className="relative z-10 border-t border-border px-4" />
           </div>
         )
       })}

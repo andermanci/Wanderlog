@@ -5,7 +5,7 @@ import { elegida, fechaTexto, QUITAR, type Aviso, type Bloque, type Dia, type Pr
 import { A_PIE, type Tramo } from '../../../../supabase/functions/_shared/ruta'
 import { nombreCiudad } from './ciudades'
 import { useEligiendo } from './contexto'
-import { Elegir, Enlace, Gente, Nota, Quitado } from './Elegir'
+import { BotonMapa, Elegir, Enlaces, Gente, Nota, Quitado } from './Elegir'
 import { baseDe, fotoDia, ICONO, numerar, poner, sitioDe } from './elecciones'
 import { FotoSitio } from './Foto'
 import { duracion, euros, tramo } from './formato'
@@ -78,7 +78,7 @@ function Parada({ b, t }: { b: Bloque; t?: Tramo & { n: number } }) {
             </div>
             {(o.place_id || o.fotos.length > 0) && <FotoSitio sitio={sitioDe(o)} icono={Icono} className="size-24 shrink-0 rounded-xl sm:h-28 sm:w-36" />}
           </div>
-          <Enlace o={o} />
+          <Enlaces e={b} o={o} />
           <Nota id={b.id} de={o.titulo}><Button variant="ghost" size="sm" disabled={cerrada} className="text-muted-foreground" onClick={() => marcar(poner(b, QUITAR))}>Quitar<span className="sr-only"> {o.titulo}</span></Button></Nota>
         </div>
       )}
@@ -103,6 +103,7 @@ export function UnDia({ p, d, n, tramos, aPie, avisos, abrir }: { p: Propuesta; 
       </header>
       {d.resumen && <p className="mb-6 whitespace-pre-line text-[1.0625rem] leading-relaxed">{d.resumen}</p>}
       <Descuadres avisos={avisos} className="mb-6" />
+      <BotonMapa vista={d.fecha} className="mb-6">Ver el día en el mapa</BotonMapa>
       <ol>{d.bloques.map(b => <Parada key={b.id} b={b} t={con.get(b.id)} />)}</ol>
       {d.plan_b && <p className="mt-6 flex gap-2.5 rounded-xl bg-sunken p-4 text-sm"><CloudRain className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span><span className="font-medium">Plan B: </span>{d.plan_b}</span></p>}
       <Nota id={d.fecha} de={`el ${fechaTexto(d.fecha)}, el día entero`} rotulo={`¿Cambiarías algo del ${fechaTexto(d.fecha)}?`} abierta />

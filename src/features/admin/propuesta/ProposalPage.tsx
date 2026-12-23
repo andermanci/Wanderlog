@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Hourglass, Inbox, Sparkles, TriangleAlert, X } from 'lucide-react'
-import { Button, Card, Chip, Empty, IconButton, Notice, Page, Switch, Textarea } from '@/design'
+import { Button, Card, Chip, Empty, IconButton, Notice, Page, Panel, Spinner, Switch, Textarea } from '@/design'
 import { useAdminRequest, useAnswerProposal, useProposal } from '@/lib/queries/admin'
 import { cn } from '@/lib/utils'
 import type { AdminProposal, AdminRequest } from '@/types/database'
@@ -11,9 +11,10 @@ import { avisosNuevos, contexto, recorrido } from '../../../../supabase/function
 import { cuentas, textoDestino } from '../../../../supabase/functions/_shared/tripRequest'
 import { TablaSkeleton } from '../piezas'
 import { ciudadesDe, nombreCiudad } from './ciudades'
-import { Eligiendo, type Marcar } from './contexto'
+import { Eligiendo, type Marcar, type VerMapa } from './contexto'
 import { Descuadres, TodosLosDias, UnDia } from './Dias'
-import { Elegir, Nota } from './Elegir'
+import { BotonMapa, Elegir, Nota } from './Elegir'
+import { vistaDe, vistasDe } from './vistas'
 import { MisCambios } from './MisCambios'
 import { ICONO } from './elecciones'
 import { FotoSitio } from './Foto'
@@ -40,6 +41,9 @@ export function ProposalPage() {
   }
   return <Asistente key={f.data.id} s={s.data} f={f.data} volver={back.to} />
 }
+
+// El mapa pesa: solo se descarga al abrirlo.
+const Mapa = lazy(() => import('./Mapa'))
 
 const FASES = { ruta: 'La ruta', vuelos: 'Transporte', dormir: 'Dormir', planes: 'Planes', dias: 'Día a día', extras: 'Extras', final: 'Repaso' } as const
 interface Paso { id: string; fase: keyof typeof FASES; corto: string }
@@ -100,6 +104,13 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
   const suma = total(p, m), tope = cuentas(s.answers).paraViaje, pais = textoDestino(s.answers)
   const ciudades = useMemo(() => ciudadesDe(p), [p])
 
+  const vistas = useMemo(() => vistasDe(p, m, queda, ciudades), [p, m, queda, ciudades])
+  const [mapa, setMapa] = useState<{ vista: string; foco?: string } | null>(null)
+  const verMapa: VerMapa = {
+    vista: id => vistas.some(v => v.id === id) ? () => setMapa({ vista: id }) : undefined,
+    opcion: id => { const v = vistaDe(vistas, id); return v && (() => setMapa({ vista: v.id, foco: id })) },
+  }
+
   const navegar = useNavigate()
   const [params, setParams] = useSearchParams()
   const pasos = useMemo(() => pasosDe(p, lista), [p, lista])
@@ -143,6 +154,7 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
             </div>
           </header>
           {(base.porque || base.lugar !== ciudad) && <p className="mb-6 text-[1.0625rem] leading-relaxed"><span className="font-medium">{base.lugar}.</span> {base.porque}</p>}
+          {base.opciones.length > 1 && <BotonMapa vista={paso!.id} className="mb-6">Comparar en el mapa</BotonMapa>}
           <Elegir e={base} nombre={`alojamiento en ${base.lugar}`} icono={ICONO.hotel} hotelEn={`${ciudad}, ${pais}`} noches={noches} ejemplo="P. ej. «con piscina», «más céntrico», «no pases de 60 € la noche»" />
         </>
       )
@@ -173,7 +185,7 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
           </>
         )
       }
-      case 'ruta': return <>{titular('¿Por dónde vamos?', 'Es lo primero que hay que decidir: lo demás depende de ella.')}<Rutas p={p} ciudades={ciudades} /><Nota id="paso-ruta" de="la ruta" rotulo="¿Cambiarías algo de la ruta?" abierta ejemplo="P. ej. «una noche menos en Hue y una más en la playa»" />{otra && <div className="mt-6">{otra}</div>}</>
+      case 'ruta': return <>{titular('¿Por dónde vamos?', 'Es lo primero que hay que decidir: lo demás depende de ella.')}<BotonMapa vista="viaje" className="mb-6">Ver la ruta en el mapa</BotonMapa><Rutas p={p} ciudades={ciudades} /><Nota id="paso-ruta" de="la ruta" rotulo="¿Cambiarías algo de la ruta?" abierta ejemplo="P. ej. «una noche menos en Hue y una más en la playa»" />{otra && <div className="mt-6">{otra}</div>}</>
       case 'fechas': return <>{titular('¿Cuándo sale mejor?', 'Lo que costaría el viaje entero en cada fecha.')}<Fechas p={p} /><Nota id="paso-fechas" de="las fechas" rotulo="¿Otras fechas?" abierta ejemplo="P. ej. «mira también a finales de septiembre»" />{otra && <div className="mt-6">{otra}</div>}</>
       case 'vuelos': return (
         <>
@@ -181,7 +193,7 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
           <div className="space-y-9">{p.transportes.map(t => <section key={t.id}><h2 className="title-section mb-3">{t.titulo}</h2><Elegir e={t} nombre={t.titulo} icono={/vuelo|avi[oó]n/i.test(t.titulo) ? ICONO.vuelo : ICONO.traslado} billete quitable ejemplo="P. ej. «sin escalas de noche», «salir desde Madrid»" /></section>)}</div>
         </>
       )
-      case 'dias': return <>{titular('El viaje, día a día', 'Toca un día para ver el recorrido, comentarlo o quitar algo.')}<TodosLosDias p={p} abrir={x => ir('dias', x)} /></>
+      case 'dias': return <>{titular('El viaje, día a día', 'Toca un día para ver el recorrido, comentarlo o quitar algo.')}<BotonMapa vista="viaje" className="mb-6">Ver todo en el mapa</BotonMapa><TodosLosDias p={p} abrir={x => ir('dias', x)} /></>
       case 'ideas': return (
         <>
           {titular('Ideas para mejorarlo', 'Activa las que te gusten.')}
@@ -234,7 +246,7 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
   const fases = (Object.keys(FASES) as (keyof typeof FASES)[]).map(id => ({ id, suyos: pasos.filter(x => x.fase === id) })).filter(x => x.suyos.length)
   const enFase = pasos.filter(x => x.fase === paso.fase), siguiente = pasos[indice + 1]
   return (
-    <Eligiendo.Provider value={{ m, marcar, cerrada, pais }}>
+    <Eligiendo.Provider value={{ m, marcar, cerrada, pais, verMapa }}>
       <div data-paso className="min-h-svh bg-background">
         <header className="bar-glass sticky top-0 z-20 border-b border-border pt-safe">
           <div className="mx-auto max-w-4xl px-4 pb-3 pt-3 sm:px-7">
@@ -274,6 +286,9 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
             </footer>
           </main>
       </div>
+      <Panel open={!!mapa} onOpenChange={x => { if (!x) setMapa(null) }} title="En el mapa" size="xl" flush className="h-[94dvh] md:h-auto">
+        {mapa && <Suspense fallback={<div className="grid h-full place-items-center"><Spinner /></div>}><Mapa vistas={vistas} vista={mapa.vista} foco={mapa.foco} cambiar={vista => setMapa({ vista })} /></Suspense>}
+      </Panel>
     </Eligiendo.Provider>
   )
 }
