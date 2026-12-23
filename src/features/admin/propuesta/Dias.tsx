@@ -9,9 +9,10 @@ import { BotonMapa, Elegir, Enlaces, Gente, Nota, Quitado } from './Elegir'
 import { baseDe, fotoDia, ICONO, numerar, poner, sitioDe } from './elecciones'
 import { FotoSitio } from './Foto'
 import { duracion, euros, tramo } from './formato'
+import { idPin } from './vistas'
 
 /** Todos los días de un vistazo, agrupados por dónde se duerme. */
-export function TodosLosDias({ p, abrir }: { p: Propuesta; abrir: (f: string) => void }) {
+export function TodosLosDias({ p, cambian, abrir }: { p: Propuesta; cambian: Set<string>; abrir: (f: string) => void }) {
   const { m, pais } = useEligiendo()
   const grupos: { clave: string; titulo: string; nota: string; dias: { d: Dia; n: number }[] }[] = []
   p.dias.forEach((d, i) => {
@@ -34,6 +35,7 @@ export function TodosLosDias({ p, abrir }: { p: Propuesta; abrir: (f: string) =>
                     <span className="absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-black/10" />
                     <span className="absolute left-3 top-3 flex gap-1.5">
                       <span className="rounded-full bg-black/45 px-2.5 py-1 text-xs font-semibold backdrop-blur">Día {n}</span>
+                      {cambian.has(d.fecha) && <Badge tone="info" solid>Ha cambiado</Badge>}
                       {elecciones > 0 && <span className="grid size-6 place-items-center rounded-full bg-black/45 backdrop-blur"><GitFork className="size-3.5" aria-label="Con opciones para elegir" /></span>}
                       {(notas || quitados) && <span className="grid size-6 place-items-center rounded-full bg-primary"><MessageSquare className="size-3.5" aria-label="Con cambios tuyos" /></span>}
                     </span>
@@ -56,7 +58,7 @@ export function TodosLosDias({ p, abrir }: { p: Propuesta; abrir: (f: string) =>
 }
 
 function Parada({ b, t }: { b: Bloque; t?: Tramo & { n: number } }) {
-  const { m, marcar, cerrada } = useEligiendo()
+  const { m, marcar, cerrada, nuevas } = useEligiendo()
   const o = elegida(b, m), Icono = ICONO[b.tipo], varias = b.opciones.length > 1
   return (
     <li className="relative pl-11 not-last:pb-7">
@@ -71,7 +73,7 @@ function Parada({ b, t }: { b: Bloque; t?: Tramo & { n: number } }) {
         <div className="mt-1">
           <div className="flex gap-4">
             <div className="min-w-0 flex-1 space-y-1.5">
-              <h3 className="font-serif text-lg font-medium leading-snug">{o.titulo}{o.precio !== null && <span className="ml-2 font-sans text-sm font-normal tabular-nums text-muted-foreground">{euros(o.precio)}</span>}</h3>
+              <h3 className="font-serif text-lg font-medium leading-snug">{o.titulo}{nuevas.has(idPin(b, o)) && <Badge tone="info" className="ml-2 align-middle font-sans">Nuevo</Badge>}{o.precio !== null && <span className="ml-2 font-sans text-sm font-normal tabular-nums text-muted-foreground">{euros(o.precio)}</span>}</h3>
               {o.porque && <p className="text-[0.9375rem]">{o.porque}</p>}
               {o.detalle && <p className="whitespace-pre-line text-sm text-muted-foreground">{o.detalle}</p>}
               <Gente o={o} />
@@ -93,7 +95,7 @@ export function UnDia({ p, d, n, tramos, aPie, avisos, abrir }: { p: Propuesta; 
     <article>
       <header className="relative -mx-5 -mt-2 mb-6 h-60 overflow-hidden text-white sm:mx-0 sm:rounded-2xl">
         <FotoSitio sitio={fotoDia(p, d, pais)} className="absolute inset-0 size-full" />
-        <span className="absolute inset-0 bg-linear-to-t from-black/85 via-black/25 to-black/20" />
+        <span className="absolute inset-0 bg-linear-to-t from-black/85 via-black/55 to-black/20" />
         <Button size="sm" variant="secondary" className="absolute left-4 top-4" onClick={() => abrir(null)}><ArrowLeft aria-hidden="true" />Todos los días</Button>
         <div className="absolute inset-x-5 bottom-4">
           <p className="text-sm text-white/85">Día {n} · {fechaTexto(d.fecha)}</p>

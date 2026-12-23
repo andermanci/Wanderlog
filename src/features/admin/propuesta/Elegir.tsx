@@ -85,7 +85,7 @@ export function Tarjetas({ e, nombre, hotelEn, icono, noches, billete }: {
   /** Vuelos y trenes: sin foto, como una tarjeta de embarque. */
   billete?: boolean
 }) {
-  const { m, marcar, cerrada } = useEligiendo()
+  const { m, marcar, cerrada, nuevas } = useEligiendo()
   const grupo = useId(), actual = elegida(e, m), base = e.opciones[0], varias = e.opciones.length > 1
   const precios = e.opciones.map(o => o.precio).filter((x): x is number => x !== null)
   const barata = precios.length > 1 && precios.length === e.opciones.length ? Math.min(...precios) : null
@@ -108,11 +108,12 @@ export function Tarjetas({ e, nombre, hotelEn, icono, noches, billete }: {
               <span className={cn('pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap gap-1.5', billete && 'static order-first mb-2 sm:hidden')}>
                 {varias && o === base && <Badge tone="primary" solid>Recomendada</Badge>}
                 {varias && o.precio !== null && o.precio === barata && <Badge tone="success" solid>La más barata</Badge>}
+                {nuevas.has(idPin(e, o)) && <Badge tone="info" solid>Nueva</Badge>}
               </span>
               {varias && <Marca activa={activa} className={cn('absolute right-3 top-3 z-10', billete && !activa && 'border-border-strong bg-transparent')} />}
               {billete && <span className="mb-3 hidden size-14 shrink-0 place-items-center rounded-full bg-primary-soft text-accent-foreground sm:mb-0 sm:grid"><Icono className="size-6" aria-hidden="true" /></span>}
               <span className="block min-w-0 flex-1 space-y-1.5">
-                {billete && varias && (o === base || o.precio === barata) && <span className="hidden gap-1.5 sm:flex">{o === base && <Badge tone="primary">Recomendada</Badge>}{o.precio !== null && o.precio === barata && <Badge tone="success">La más barata</Badge>}</span>}
+                {billete && (nuevas.has(idPin(e, o)) || (varias && (o === base || (o.precio !== null && o.precio === barata)))) && <span className="hidden gap-1.5 sm:flex">{varias && o === base && <Badge tone="primary">Recomendada</Badge>}{o.precio !== null && o.precio === barata && <Badge tone="success">La más barata</Badge>}{nuevas.has(idPin(e, o)) && <Badge tone="info">Nueva</Badge>}</span>}
                 <span className={cn('block break-words font-serif text-xl font-medium leading-tight', billete && 'pr-10')}>{o.titulo}</span>
                 {o.porque && <span className="block break-words text-[0.9375rem]">{o.porque}</span>}
                 {o.detalle && <span className="block whitespace-pre-line break-words text-sm text-muted-foreground">{o.detalle}</span>}

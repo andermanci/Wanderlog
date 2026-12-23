@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Hourglass, Inbox, Sparkles, TriangleAlert, X } from 'lucide-react'
-import { Button, Card, Chip, Empty, IconButton, Notice, Page, Panel, Spinner, Switch, Textarea } from '@/design'
+import { ArrowLeft, ArrowRight, ChevronDown, FastForward, Hourglass, Inbox, Sparkles, TriangleAlert, X } from 'lucide-react'
+import { Button, Card, Chip, Empty, IconButton, Menu, Notice, Page, Panel, Spinner, Switch, Textarea } from '@/design'
 import { useAdminRequest, useAnswerProposal, useProposal } from '@/lib/queries/admin'
 import { cn } from '@/lib/utils'
 import type { AdminProposal, AdminRequest } from '@/types/database'
 import { textoRespuesta } from '../../../../supabase/functions/_shared/encargo'
 import { aplicar, fechaTexto, limpiarMarcas, limpiarPropuesta, obligaARehacer, total, type Accion, type Marcas, type Propuesta } from '../../../../supabase/functions/_shared/propuesta'
+import { novedades } from '../../../../supabase/functions/_shared/novedades'
 import { avisosNuevos, contexto, recorrido } from '../../../../supabase/functions/_shared/ruta'
 import { cuentas, textoDestino } from '../../../../supabase/functions/_shared/tripRequest'
 import { TablaSkeleton } from '../piezas'
@@ -18,7 +19,7 @@ import { vistaDe, vistasDe } from './vistas'
 import { MisCambios } from './MisCambios'
 import { ICONO } from './elecciones'
 import { FotoSitio } from './Foto'
-import { diferencia, euros, tramo } from './formato'
+import { diferencia, euros, precios, tramo } from './formato'
 import { ListaAvisos, Repaso } from './Repaso'
 import { Fechas, Rutas } from './Ruta'
 
@@ -48,8 +49,9 @@ const Mapa = lazy(() => import('./Mapa'))
 const FASES = { ruta: 'La ruta', vuelos: 'Transporte', dormir: 'Dormir', planes: 'Planes', dias: 'Día a día', extras: 'Extras', final: 'Repaso' } as const
 interface Paso { id: string; fase: keyof typeof FASES; corto: string }
 
-function pasosDe(p: Propuesta, lista: boolean): Paso[] {
+function pasosDe(p: Propuesta, lista: boolean, cambia: boolean): Paso[] {
   const x: Paso[] = []
+  if (cambia) x.push({ id: 'novedades', fase: 'ruta', corto: 'Qué ha cambiado' })
   if (p.claves.length || p.avisos.some(a => a.nivel === 'grave')) x.push({ id: 'claves', fase: 'ruta', corto: 'Lo que conviene saber' })
   if (p.rutas.length > 1) x.push({ id: 'ruta', fase: 'ruta', corto: 'La ruta' })
   if (p.fechas.length > 1) x.push({ id: 'fechas', fase: 'ruta', corto: 'Las fechas' })
@@ -113,7 +115,8 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
 
   const navegar = useNavigate()
   const [params, setParams] = useSearchParams()
-  const pasos = useMemo(() => pasosDe(p, lista), [p, lista])
+  const nov = novedades(p), cambian = new Set(nov.lista.flatMap(x => x.dia ?? []))
+  const pasos = pasosDe(p, lista, lista && (nov.lista.length > 0 || !!nov.total))
   const indice = Math.max(0, pasos.findIndex(x => x.id === params.get('paso'))), paso = pasos[indice] as Paso | undefined
   const dia = paso?.id === 'dias' ? p.dias.find(d => d.fecha === params.get('dia')) : undefined
   const ir = (id: string, d?: string | null) => setParams({ paso: id, ...(d && { dia: d }) })
@@ -136,6 +139,10 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
       {nota && <p className="mt-2 text-[1.0625rem] leading-relaxed text-muted-foreground">{nota}</p>}
     </header>
   )
+  const visto = precios(f.lista_at ?? f.updated_at)
+  const dePrecios = visto.viejos
+    ? <Notice tone="warning" title="Los precios pueden haber cambiado" className="mb-6">{visto.texto} Claude los vuelve a mirar al crear el viaje.</Notice>
+    : <p className="mb-6 text-sm text-muted-foreground">{visto.texto} Claude los vuelve a mirar al crear el viaje.</p>
   function contenido(): ReactNode {
     if (dia) {
       const r = recorrido(queda, queda.dias.find(d => d.fecha === dia.fecha)!)
@@ -147,13 +154,14 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
         <>
           <header className="relative -mx-5 -mt-2 mb-6 h-52 overflow-hidden text-white sm:mx-0 sm:rounded-2xl">
             <FotoSitio sitio={{ busca: `${ciudad}, ${pais}`, cerca: ciudades.get(ciudad), radio: 80 }} className="absolute inset-0 size-full" />
-            <span className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />
+            <span className="absolute inset-0 bg-linear-to-t from-black/85 via-black/50 to-transparent" />
             <div className="absolute inset-x-5 bottom-4">
               <p className="text-sm text-white/85">{noches} {noches === 1 ? 'noche' : 'noches'} · {tramo(base.desde, base.hasta)}</p>
               <h1 tabIndex={-1} className="font-serif text-4xl font-medium leading-tight tracking-tight outline-none">¿Dónde dormir en {ciudad}?</h1>
             </div>
           </header>
           {(base.porque || base.lugar !== ciudad) && <p className="mb-6 text-[1.0625rem] leading-relaxed"><span className="font-medium">{base.lugar}.</span> {base.porque}</p>}
+          {dePrecios}
           {base.opciones.length > 1 && <BotonMapa vista={paso!.id} className="mb-6">Comparar en el mapa</BotonMapa>}
           <Elegir e={base} nombre={`alojamiento en ${base.lugar}`} icono={ICONO.hotel} hotelEn={`${ciudad}, ${pais}`} noches={noches} ejemplo="P. ej. «con piscina», «más céntrico», «no pases de 60 € la noche»" />
         </>
@@ -170,6 +178,21 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
       )
     }
     switch (paso?.id) {
+      case 'novedades': return (
+        <>
+          {titular('Qué ha cambiado', 'La ruta, el transporte, los hoteles y los días, comparados con la propuesta anterior.')}
+          {nov.total && <p className="mb-5 flex flex-wrap items-baseline gap-x-3 rounded-2xl bg-card p-4 shadow-card"><span className="text-muted-foreground">El viaje costaba <s>{euros(nov.total.antes)}</s> y ahora</span><span className="font-serif text-2xl font-medium tabular-nums">{euros(nov.total.ahora)}</span><span className={cn('tabular-nums', nov.total.ahora < nov.total.antes ? 'text-success' : 'text-muted-foreground')}>{diferencia(nov.total.ahora - nov.total.antes)}</span></p>}
+          <ul className="space-y-3">
+            {nov.lista.map((x, i) => (
+              <li key={i} className="rounded-2xl bg-card p-4 shadow-card">
+                <h2 className="font-medium first-letter:uppercase">{x.titulo}</h2>
+                <p className="mt-1 break-words text-[0.9375rem] text-muted-foreground">{x.texto}</p>
+                {pasos.some(y => y.id === x.paso) && <Button variant="ghost" size="sm" className="-ml-3 mt-1" onClick={() => ir(x.paso, x.dia)}>Verlo<span className="sr-only">: {x.titulo}</span><ArrowRight aria-hidden="true" /></Button>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )
       case 'claves': {
         const graves = p.avisos.filter(a => a.nivel === 'grave')
         return (
@@ -189,11 +212,11 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
       case 'fechas': return <>{titular('¿Cuándo sale mejor?', 'Lo que costaría el viaje entero en cada fecha.')}<Fechas p={p} /><Nota id="paso-fechas" de="las fechas" rotulo="¿Otras fechas?" abierta ejemplo="P. ej. «mira también a finales de septiembre»" />{otra && <div className="mt-6">{otra}</div>}</>
       case 'vuelos': return (
         <>
-          {titular('¿Cómo llegan?', 'Precios del día en que los miró. Claude los vuelve a comprobar al crear el viaje.')}
+          {titular('¿Cómo llegan?')}{dePrecios}
           <div className="space-y-9">{p.transportes.map(t => <section key={t.id}><h2 className="title-section mb-3">{t.titulo}</h2><Elegir e={t} nombre={t.titulo} icono={/vuelo|avi[oó]n/i.test(t.titulo) ? ICONO.vuelo : ICONO.traslado} billete quitable ejemplo="P. ej. «sin escalas de noche», «salir desde Madrid»" /></section>)}</div>
         </>
       )
-      case 'dias': return <>{titular('El viaje, día a día', 'Toca un día para ver el recorrido, comentarlo o quitar algo.')}<BotonMapa vista="viaje" className="mb-6">Ver todo en el mapa</BotonMapa><TodosLosDias p={p} abrir={x => ir('dias', x)} /></>
+      case 'dias': return <>{titular('El viaje, día a día', 'Toca un día para ver el recorrido, comentarlo o quitar algo.')}<BotonMapa vista="viaje" className="mb-6">Ver todo en el mapa</BotonMapa><TodosLosDias p={p} cambian={cambian} abrir={x => ir('dias', x)} /></>
       case 'ideas': return (
         <>
           {titular('Ideas para mejorarlo', 'Activa las que te gusten.')}
@@ -231,7 +254,7 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
           </div>
         </>
       )
-      default: return <>{titular('Así queda el viaje', p.resumen || 'Repásalo y dile a Claude qué hacer.')}<Repaso p={p} suma={suma} tope={tope} ir={ir} previa={f.accion} respondida={!!f.accion && guardado === 'si'} texto={a => textoRespuesta(s.id, f.version, p, m, a, s.trip_id)} guardar={a => guardar(m, a)} /></>
+      default: return <>{titular('Así queda el viaje', p.resumen || 'Repásalo y dile a Claude qué hacer.')}{dePrecios}<Repaso p={p} suma={suma} tope={tope} ir={ir} previa={f.accion} respondida={!!f.accion && guardado === 'si'} texto={a => textoRespuesta(s.id, f.version, p, m, a, s.trip_id)} guardar={a => guardar(m, a)} /></>
     }
   }
 
@@ -246,14 +269,18 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
   const fases = (Object.keys(FASES) as (keyof typeof FASES)[]).map(id => ({ id, suyos: pasos.filter(x => x.fase === id) })).filter(x => x.suyos.length)
   const enFase = pasos.filter(x => x.fase === paso.fase), siguiente = pasos[indice + 1]
   return (
-    <Eligiendo.Provider value={{ m, marcar, cerrada, pais, verMapa }}>
+    <Eligiendo.Provider value={{ m, marcar, cerrada, pais, verMapa, nuevas: nov.nuevas }}>
       <div data-paso className="min-h-svh bg-background">
         <header className="bar-glass sticky top-0 z-20 border-b border-border pt-safe">
           <div className="mx-auto max-w-4xl px-4 pb-3 pt-3 sm:px-7">
             <div className="flex items-center gap-3">
               <IconButton label="Volver a la solicitud" onClick={() => navegar(volver)}><X /></IconButton>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{FASES[paso.fase]}{enFase.length > 1 && <span className="font-normal text-muted-foreground"> · {enFase.indexOf(paso) + 1} de {enFase.length}</span>}</p>
+                <Menu align="start" items={fases.map(x => ({ label: FASES[x.id], hint: x.id === paso.fase ? 'Estás aquí' : x.suyos.length > 1 ? `${x.suyos.length} pasos` : undefined, onSelect: () => ir(x.suyos[0].id) }))} trigger={
+                  <button type="button" className="-my-1 flex max-w-full items-center gap-1 py-1 text-left text-sm font-semibold">
+                    <span className="sr-only">Ir a otro paso. Ahora: </span><span className="truncate">{FASES[paso.fase]}{enFase.length > 1 && <span className="font-normal text-muted-foreground"> · {enFase.indexOf(paso) + 1} de {enFase.length}</span>}</span><ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </button>
+                } />
                 <p className="text-xs text-muted-foreground" aria-live="polite">
                   {guardado === 'guardando' ? 'Guardando…' : guardado === 'error' ? <button type="button" className="font-medium text-destructive underline" onClick={() => guardar(m).catch(() => {})}>Sin guardar. Reintentar</button> : cerrada ? 'Solo lectura' : 'Guardado'}
                 </p>
@@ -280,8 +307,10 @@ function Asistente({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver
           <main key={donde} className="mx-auto max-w-4xl animate-rise overflow-x-clip px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-7 sm:px-7">
             {!lista && <Notice tone="info" icon={Hourglass} title="Claude la está preparando" className="mb-7">Podrás marcar cosas cuando la termine. Esto se actualiza solo.</Notice>}
             {contenido()}
+            {indice === 0 && lista && !cerrada && siguiente && <p className="mt-8 text-sm text-muted-foreground">Lo que no toques se queda como lo recomienda Claude. Si te fías, puedes ir directo al repaso.</p>}
             <footer className="mt-10 flex flex-wrap items-center gap-3 border-t border-border pt-6">
               <Button variant="ghost" onClick={() => dia ? ir('dias') : pasos[indice - 1] ? ir(pasos[indice - 1].id) : navegar(volver)}><ArrowLeft aria-hidden="true" />Atrás</Button>
+              {lista && siguiente && siguiente.id !== 'final' && <Button variant="ghost" onClick={() => ir('final')}><FastForward aria-hidden="true" />Ir al repaso</Button>}
               {siguiente && <Button variant="primary" size="lg" className="ml-auto h-auto min-h-12 max-w-full whitespace-normal py-2.5" onClick={() => ir(siguiente.id)}><span>Seguir<span className="block text-xs font-normal opacity-85">{siguiente.corto}</span></span><ArrowRight aria-hidden="true" /></Button>}
             </footer>
           </main>

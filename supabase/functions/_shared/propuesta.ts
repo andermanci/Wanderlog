@@ -59,7 +59,11 @@ export interface Propuesta {
   fuentes: { titulo: string; url: string; para: string }[]
   avisos: Aviso[]
   motivo_avisos: string
+  /** Cómo era la versión anterior, para enseñar qué ha cambiado. La pone el conector. */
+  previa: Previa | null
 }
+export interface Pieza { clave: string; va: { titulo: string; ficha: string | null; hora: string | null }[]; resto: Pieza['va'] }
+export interface Previa { version: number; total: number; etapas: string; desde: string; hasta: string; piezas: Pieza[] }
 
 /** Lo que se marca en el panel. Lo que no está es que se acepta lo recomendado. */
 export interface Marcas {
@@ -123,6 +127,16 @@ export function limpiarDia(x: unknown): Dia | null {
   }
 }
 
+function limpiarPrevia(x: unknown): Previa | null {
+  const p = obj(x)
+  if (!esFecha(p.desde) || !esFecha(p.hasta)) return null
+  const cosas = (v: unknown) => lista(v, 80).map(c => ({ titulo: texto(obj(c).titulo, 160), ficha: texto(obj(c).ficha, 300) || null, hora: hora(obj(c).hora) })).filter(c => c.titulo)
+  return {
+    version: num(p.version, 1, 1e6) ?? 1, total: euros(p.total) ?? 0, etapas: texto(p.etapas, 2000), desde: p.desde, hasta: p.hasta,
+    piezas: lista(p.piezas, 100).map(v => ({ clave: texto(obj(v).clave, 200), va: cosas(obj(v).va), resto: cosas(obj(v).resto) })).filter(v => v.va.length),
+  }
+}
+
 export function limpiarPropuesta(x: unknown): Propuesta {
   const p = obj(x)
   return {
@@ -154,7 +168,7 @@ export function limpiarPropuesta(x: unknown): Propuesta {
     dudas: textos(p.dudas, 20, 500),
     fuentes: lista(p.fuentes, 40).map(v => ({ titulo: texto(obj(v).titulo, 200), url: enlace(obj(v).url) ?? '', para: texto(obj(v).para, 300) })).filter(f => f.titulo && f.url),
     avisos: lista(p.avisos, 200).map((v): Aviso => ({ nivel: obj(v).nivel === 'grave' ? 'grave' : 'leve', fecha: esFecha(obj(v).fecha) ? obj(v).fecha as string : null, texto: texto(obj(v).texto, 500) })).filter(a => a.texto),
-    motivo_avisos: texto(p.motivo_avisos, 2000),
+    motivo_avisos: texto(p.motivo_avisos, 2000), previa: limpiarPrevia(p.previa),
   }
 }
 
