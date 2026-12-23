@@ -57,6 +57,7 @@ const SECCION_VIAJE: Record<string, string> = {
   documents: 'documentos',
   reminders: 'avisos',
   packing: 'equipaje',
+  bookings: 'reservas',
   expenses: 'gastos',
   guide: 'guia',
   memory: 'recuerdo',

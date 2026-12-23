@@ -4,6 +4,7 @@ import { ArrowRight, Check, ChevronDown, CircleUserRound, X } from 'lucide-react
 import { Button } from '@/design'
 import { MARCA } from '@/lib/marca'
 import { cn } from '@/lib/utils'
+import { AppEnVideo } from './AppEnVideo'
 import { Audioguia } from './Audioguia'
 import { Contador } from '@/features/request/piezas'
 import { destinoPorNombre } from '@/features/request/destinos'
@@ -17,9 +18,6 @@ import islaNoche from '@/assets/portada/portada-isla-noche.webp'
 import viajeJapon from '@/assets/portada/portada-viaje-japon.webp'
 import viajeItalia from '@/assets/portada/portada-viaje-italia.webp'
 import mercado from '@/assets/portada/portada-mercado.webp'
-import appReservas from '@/assets/portada/portada-app-reservas.webp'
-import appDia from '@/assets/portada/portada-app-dia.webp'
-import appMapa from '@/assets/portada/portada-app-mapa.webp'
 import fig1 from '@/assets/portada/portada-fig-1.webp'
 import fig2 from '@/assets/portada/portada-fig-2.webp'
 import fig3 from '@/assets/portada/portada-fig-3.webp'
@@ -197,7 +195,7 @@ export function LandingPage() {
         </div>
 
         <div className="relative z-10 bg-background">
-          <EnElMovil />
+          <AppEnVideo />
           <Audioguia />
           <Viajes />
           <Precio />
@@ -225,53 +223,6 @@ export function LandingPage() {
         </div>
       </footer>
     </div>
-  )
-}
-
-const PANTALLAS = [
-  { corto: 'Reservas', titulo: 'Las reservas, listas para pulsar', texto: 'Vuelos y alojamiento ya comparados, en el orden en que conviene reservar. Abres el enlace y pagas tú, a tu nombre.', img: appReservas, alt: 'Lista de reservas del viaje, con precio y enlace en cada una' },
-  { corto: 'Cada día', titulo: 'Cada día, pensado', texto: 'A qué hora, cómo ir de un sitio a otro y dónde comer cerca, al ritmo que nos digas.', img: appDia, alt: 'Plan de un día en Lisboa, con horas, sitios y minutos a pie entre ellos' },
-  { corto: 'El mapa', titulo: 'El mapa de lo que toca hoy', texto: 'Las paradas en orden, con su hora. Y si descargas el viaje antes de salir, consultas el plan sin conexión.', img: appMapa, alt: 'Mapa de Lisboa con las paradas del día marcadas' },
-]
-
-function EnElMovil() {
-  const [n, setN] = useState(0)
-  return (
-    <section className="bg-linear-to-b from-[#fde8e4] to-background to-60% dark:from-background">
-      <div className="mx-auto grid max-w-6xl items-center gap-x-20 gap-y-8 px-5 py-16 md:px-10 md:py-24 lg:grid-cols-[1fr_auto]">
-        <div>
-          <h2 className="title-hero max-w-lg">Todo el viaje, en tu móvil</h2>
-          <p className="mt-4 max-w-lg text-lg leading-relaxed text-muted-foreground">Lo revisa una persona antes de llegarte, y lo compartes con quien viaje contigo.</p>
-          <div role="group" aria-label="Pantallas de la app" className="mt-7 flex gap-2 lg:-mx-5 lg:flex-col lg:gap-1">
-            {PANTALLAS.map((p, i) => (
-              <button
-                key={p.corto} type="button" aria-pressed={n === i} onClick={() => setN(i)}
-                className={cn(
-                  'min-h-11 flex-1 rounded-full px-3 text-sm font-medium transition-colors lg:rounded-2xl lg:px-5 lg:py-4 lg:text-left',
-                  n === i ? 'bg-foreground text-background lg:bg-card lg:text-foreground lg:shadow-raised' : 'bg-card text-foreground lg:bg-transparent lg:hover:bg-card/60',
-                )}
-              >
-                <span className="lg:hidden">{p.corto}</span>
-                <span className="hidden font-serif text-2xl font-medium tracking-tight lg:block">{p.titulo}</span>
-                <span className="mt-1 hidden text-base font-normal leading-relaxed text-muted-foreground lg:block">{p.texto}</span>
-              </button>
-            ))}
-          </div>
-          <p aria-live="polite" className="mt-4 min-h-20 leading-relaxed text-muted-foreground lg:hidden">{PANTALLAS[n].texto}</p>
-        </div>
-        <figure className="mx-auto w-[18.5rem] lg:w-80">
-          <div className="rounded-[2.75rem] bg-[#21160f] p-2.5 shadow-float ring-1 ring-white/10">
-            <div className="grid overflow-hidden rounded-[2.2rem] bg-[#fbf8f3]">
-              {PANTALLAS.map((p, i) => (
-                <img key={p.corto} src={p.img} alt={n === i ? p.alt : ''} aria-hidden={n !== i} width={640} height={1182} loading="lazy"
-                  className={cn('col-start-1 row-start-1 h-auto w-full transition-opacity duration-300', n === i ? 'opacity-100' : 'opacity-0')} />
-              ))}
-            </div>
-          </div>
-          <figcaption className="mt-4 text-center text-sm text-muted-foreground">La app de verdad, con un viaje y unos precios de ejemplo.</figcaption>
-        </figure>
-      </div>
-    </section>
   )
 }
 

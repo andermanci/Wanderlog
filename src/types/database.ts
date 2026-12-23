@@ -538,6 +538,66 @@ export type Database = {
         }
         Relationships: []
       }
+      trip_bookings: {
+        Row: {
+          id: string
+          trip_id: string
+          activity_id: string | null
+          kind: 'flight' | 'hotel' | 'transport' | 'activity' | 'restaurant' | 'other'
+          title: string
+          details: string | null
+          provider: string | null
+          link: string | null
+          date_start: string | null
+          date_end: string | null
+          price: number | null
+          currency: string
+          price_seen_on: string | null
+          book_by: string | null
+          order_index: number
+          booked_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          trip_id: string
+          activity_id?: string | null
+          kind?: 'flight' | 'hotel' | 'transport' | 'activity' | 'restaurant' | 'other'
+          title: string
+          details?: string | null
+          provider?: string | null
+          link?: string | null
+          date_start?: string | null
+          date_end?: string | null
+          price?: number | null
+          currency?: string
+          price_seen_on?: string | null
+          book_by?: string | null
+          order_index?: number
+          booked_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          trip_id?: string
+          activity_id?: string | null
+          kind?: 'flight' | 'hotel' | 'transport' | 'activity' | 'restaurant' | 'other'
+          title?: string
+          details?: string | null
+          provider?: string | null
+          link?: string | null
+          date_start?: string | null
+          date_end?: string | null
+          price?: number | null
+          currency?: string
+          price_seen_on?: string | null
+          book_by?: string | null
+          order_index?: number
+          booked_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       packing_items: {
         Row: {
           id: string
@@ -1026,6 +1086,10 @@ export type Database = {
       }
       // Marcar una actividad como hecha: lo puede hacer cualquiera con acceso
       // al viaje, también quien solo tiene permiso de "ver".
+      set_booking_done: {
+        Args: { p_booking_id: string; p_done: boolean }
+        Returns: Database['public']['Tables']['trip_bookings']['Row']
+      }
       set_activity_done: {
         Args: { p_activity_id: string; p_done: boolean }
         Returns: Database['public']['Tables']['activities']['Row']
@@ -1153,6 +1217,7 @@ export type SnapshotActivity =
 export type Document = Database['public']['Tables']['documents']['Row']
 export type FavoritePlace = Database['public']['Tables']['favorite_places']['Row']
 export type Reminder = Database['public']['Tables']['reminders']['Row']
+export type TripBooking = Database['public']['Tables']['trip_bookings']['Row']
 export type PackingItem = Database['public']['Tables']['packing_items']['Row']
 export type Expense = Database['public']['Tables']['expenses']['Row']
 export type TripCollaborator = Database['public']['Tables']['trip_collaborators']['Row']

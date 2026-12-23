@@ -1,6 +1,6 @@
 import {
   Home, CalendarRange, BookOpen, Wallet, Receipt, Luggage, Bell, Heart, Settings,
-  Plane, CalendarDays, type LucideIcon,
+  Plane, CalendarDays, TicketCheck, type LucideIcon,
 } from 'lucide-react'
 
 // LA lista de sitios de la app. Barra superior, barra inferior, buscador e
@@ -43,6 +43,7 @@ export function tripTabs(tripId: string): NavItem[] {
 export function tripExtras(tripId: string): NavItem[] {
   const base = `/trips/${tripId}`
   return [
+    { key: 'reservas', label: 'Reservas', icon: TicketCheck, to: `${base}/bookings`, match: under(`${base}/bookings`) },
     { key: 'equipaje', label: 'Equipaje', icon: Luggage, to: `${base}/packing`, match: under(`${base}/packing`) },
     { key: 'avisos', label: 'Avisos', icon: Bell, to: `${base}/reminders`, match: under(`${base}/reminders`) },
     { key: 'recuerdo', label: 'Recuerdo del viaje', icon: Heart, to: `${base}/memory`, match: under(`${base}/memory`) },

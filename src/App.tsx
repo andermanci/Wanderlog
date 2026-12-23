@@ -41,6 +41,7 @@ const GuidePage = page(() => import('@/features/guide/GuidePage'), 'GuidePage')
 const AudioguidePage = page(() => import('@/features/guide/AudioguidePage'), 'AudioguidePage')
 const WalletPage = page(() => import('@/features/wallet/WalletPage'), 'WalletPage')
 const ExpensesPage = page(() => import('@/features/money/ExpensesPage'), 'ExpensesPage')
+const BookingsPage = page(() => import('@/features/bookings/BookingsPage'), 'BookingsPage')
 const PackingPage = page(() => import('@/features/packing/PackingPage'), 'PackingPage')
 const RemindersPage = page(() => import('@/features/reminders/RemindersPage'), 'RemindersPage')
 const TripMemoryPage = page(() => import('@/features/memory/TripMemoryPage'), 'TripMemoryPage')
@@ -232,6 +233,7 @@ export default function App() {
               <Route path="/trips/:tripId/expenses" element={<ExpensesPage />} />
 
               {/* Lo que cuelga de Inicio */}
+              <Route path="/trips/:tripId/bookings" element={<BookingsPage />} />
               <Route path="/trips/:tripId/packing" element={<PackingPage />} />
               <Route path="/trips/:tripId/reminders" element={<RemindersPage />} />
               <Route path="/trips/:tripId/memory" element={<TripMemoryPage />} />

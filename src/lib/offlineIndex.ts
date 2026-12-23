@@ -4,6 +4,7 @@ import { itineraryKeys } from '@/lib/queries/itinerary'
 import { docKeys } from '@/lib/queries/documents'
 import { travelerKeys } from '@/lib/queries/travelers'
 import { expenseKeys } from '@/lib/queries/expenses'
+import { bookingKeys } from '@/lib/queries/bookings'
 import { packingKeys } from '@/lib/queries/packing'
 import { reminderKeys } from '@/lib/queries/reminders'
 import { placeKeys } from '@/lib/queries/places'
@@ -112,6 +113,7 @@ export async function deleteTripOffline(qc: QueryClient, tripId: string): Promis
     travelerKeys.all(tripId),
     expenseKeys.all(tripId),
     packingKeys.all(tripId),
+    bookingKeys.all(tripId),
     reminderKeys.byTrip(tripId),
     placeKeys.all(tripId),
     journalKeys.photos(tripId),

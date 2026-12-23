@@ -100,7 +100,7 @@ describe('tarifa', () => {
     const r = sinContacto(limpiarRespuestas({ ...completa, noches: 9, presupuestoTipo: 'persona', presupuesto: 1000 }))
     expect(cuentas(r)).toEqual({ dias: 10, personas: 2, tarifa: 350, total: 2000, paraViaje: 1650 })
     expect(textoParaClaude('x', r)).toContain('para el viaje quedan 1.650 €')
-    expect(textoParaClaude('x', r)).toMatch(/guía del viaje llamada «Reservas»[\s\S]*\n12\. Al acabar[^\n]*$/)
+    expect(textoParaClaude('x', r)).toMatch(/pantalla «Reservas» del viaje [(]guardar_filas, tipo «por_reservar»[\s\S]*\n12\. Al acabar[^\n]*$/)
     expect(textoParaClaude('x', { ...r, presupuestoTipo: 'orientad' })).toContain('dos niveles')
   })
 })

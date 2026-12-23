@@ -3,7 +3,7 @@ import { differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import {
   AlertTriangle, Bell, BookHeart, CalendarDays, CalendarRange, CheckCircle2, Circle, Clock, Heart, Luggage,
-  MapPin, Pencil, Plus, Receipt, Settings, Share2, Sparkles, Users, Wallet, type LucideIcon,
+  MapPin, Pencil, Plus, Receipt, Settings, Share2, Sparkles, TicketCheck, Users, Wallet, type LucideIcon,
 } from 'lucide-react'
 import {
   ActivityIcon, Badge, Button, Card, Empty, Page, Progress, Row, RowList, Section, Skeleton, Stack, type Tone,
@@ -11,6 +11,7 @@ import {
 import { useTrip } from '@/lib/queries/trips'
 import { useExpenses } from '@/lib/queries/expenses'
 import { useActivities, useItineraryDays } from '@/lib/queries/itinerary'
+import { useBookings } from '@/lib/queries/bookings'
 import { usePackingItems } from '@/lib/queries/packing'
 import { useDocuments } from '@/lib/queries/documents'
 import { useReminders } from '@/lib/queries/reminders'
@@ -33,6 +34,7 @@ export function TripHome() {
   const { data: expenses } = useExpenses(tripId)
   const { data: activities } = useActivities(tripId)
   const { data: days } = useItineraryDays(tripId)
+  const { data: bookings } = useBookings(tripId)
   const { data: packing } = usePackingItems(tripId)
   const { data: documents } = useDocuments(tripId)
   const { data: reminders } = useReminders(tripId)
@@ -91,6 +93,8 @@ export function TripHome() {
   const packingTotal = packing?.length ?? 0
   const packingDone = packing?.filter(p => p.is_checked).length ?? 0
   const packingPct = packingTotal > 0 ? Math.round((packingDone / packingTotal) * 100) : 0
+  const bookTotal = bookings?.length ?? 0
+  const bookLeft = bookings?.filter(b => !b.booked_at).length ?? 0
   const docCount = documents?.length ?? 0
   const hasId = (documents ?? []).some(d => PERSONAL_DOC_CATEGORIES.includes(d.category))
   const pendingReminders = (reminders ?? []).filter(r => !r.is_sent && r.remind_at >= new Date().toISOString()).length
@@ -100,6 +104,11 @@ export function TripHome() {
       to: `/trips/${tripId}/itinerary`, icon: CalendarRange, label: 'Plan', done: actCount > 0,
       value: actCount > 0 ? `${actCount} ${actCount === 1 ? 'actividad' : 'actividades'} · ${plannedDays} de ${totalDays} días con plan` : 'Aún no has planeado nada',
     },
+    // Solo si hay lista de reservas: en un viaje que se organiza uno mismo no hace falta.
+    ...(bookTotal > 0 ? [{
+      to: `/trips/${tripId}/bookings`, icon: TicketCheck, label: 'Reservas', done: bookLeft === 0,
+      value: bookLeft === 0 ? 'Todo reservado' : bookLeft === 1 ? 'Falta 1 por hacer' : `Faltan ${bookLeft} por hacer`,
+    }] : []),
     {
       to: `/trips/${tripId}/documents`, icon: Wallet, label: 'Billetes y documentos', done: docCount > 0 && hasId,
       value: docCount > 0 ? `${docCount} ${docCount === 1 ? 'guardado' : 'guardados'}` : 'Aún no has guardado ninguno',
@@ -113,6 +122,7 @@ export function TripHome() {
   const prepDone = prep.filter(p => p.done).length
 
   const extras: { to: string; icon: LucideIcon; tone: Tone; label: string; value: string }[] = [
+    { to: `/trips/${tripId}/bookings`, icon: TicketCheck, tone: 'success', label: 'Reservas', value: bookTotal === 0 ? 'Apunta qué reservar' : bookLeft === 0 ? 'Todo reservado' : bookLeft === 1 ? 'Falta 1' : `Faltan ${bookLeft}` },
     { to: `/trips/${tripId}/packing`, icon: Luggage, tone: 'hotel', label: 'Equipaje', value: packingTotal > 0 ? `${packingPct} % listo` : 'Haz tu lista' },
     { to: `/trips/${tripId}/reminders`, icon: Bell, tone: 'restaurant', label: 'Avisos', value: pendingReminders > 0 ? `${pendingReminders} ${pendingReminders === 1 ? 'pendiente' : 'pendientes'}` : 'Ninguno pendiente' },
     { to: `/trips/${tripId}/itinerary?diario=hoy`, icon: BookHeart, tone: 'place', label: 'Diario', value: 'Apunta cómo va el día' },

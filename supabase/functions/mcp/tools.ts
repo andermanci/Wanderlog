@@ -389,6 +389,11 @@ const TABLAS: Record<string, Tabla> = {
     salida: (f) => ({ ...f, datetime_start: deReserva(f.datetime_start), datetime_end: deReserva(f.datetime_end) }),
     ayuda: 'category (flight, train, bus, hotel, car_rental, transfer, tour, ticket, insurance, other; o documentos personales: passport, dni, visa, driving_license, health_card, vaccines), title; opcionales: datetime_start y datetime_end (\'YYYY-MM-DD HH:MM\', la hora que pone el billete), locator, confirmation_number, provider, link, origin, destination, seat, phone, flight_number, traveler_id, activity_id (para enlazarla a una actividad del plan), notes. No sube archivos: eso se hace en la app.',
   },
+  por_reservar: {
+    tabla: 'trip_bookings', orden: 'order_index',
+    cols: ['kind', 'title', 'details', 'provider', 'link', 'date_start', 'date_end', 'price', 'currency', 'price_seen_on', 'book_by', 'order_index', 'activity_id'],
+    ayuda: 'Lo que FALTA por reservar: sale en la pantalla «Reservas», cada cosa con su botón, y quien viaja la marca al reservarla (booked_at, que aquí no se cambia). Lo ya reservado va en «reservas». kind (flight, hotel, transport, activity, restaurant u other), title; opcionales: details (texto sin Markdown: para cuántos, qué tarifa elegir, cancelación), provider (sale en el botón: «Reservar en Booking»), link (https), date_start y date_end (YYYY-MM-DD), price (total del grupo), currency (ISO, por defecto EUR), price_seen_on y book_by (YYYY-MM-DD), order_index (si no, el orden en que las mandes), activity_id.',
+  },
   viajeros: {
     tabla: 'travelers', orden: 'created_at',
     cols: ['name', 'is_self'],
@@ -862,7 +867,7 @@ export const TOOLS: Tool[] = [
   // --------------------------------------------------- tablas sencillas
   {
     name: 'guardar_filas', title: 'Añadir o editar datos', annotations: ESCRIBE,
-    description: `Añade o edita gastos, reservas, equipaje, avisos, viajeros, alertas de un día, lugares o el nombre de una versión. Una fila con «id» se edita (solo los campos que mandes); sin «id» se crea. Campos por tipo:\n${AYUDA_TABLAS}`,
+    description: `Añade o edita gastos, reservas, lo que queda por reservar, equipaje, avisos, viajeros, alertas de un día, lugares o el nombre de una versión. Una fila con «id» se edita (solo los campos que mandes); sin «id» se crea. Campos por tipo:\n${AYUDA_TABLAS}`,
     inputSchema: obj({
       trip_id: TRIP, tipo: { type: 'string', enum: Object.keys(TABLAS).filter(k => !TABLAS[k].soloLectura) },
       filas: { type: 'array', minItems: 1, maxItems: 60, items: { type: 'object' } },
@@ -887,10 +892,12 @@ export const TOOLS: Tool[] = [
         }
       }
       if (nuevas.length) {
-        if (tipo === 'equipaje') {
-          const max = await q(c.db.from('packing_items').select('order_index').eq('trip_id', id).order('order_index', { ascending: false }).limit(1)) as { order_index: number }[]
+        if (tipo === 'equipaje' || tipo === 'por_reservar') {
+          const max = await q(c.db.from(t.tabla).select('order_index').eq('trip_id', id).order('order_index', { ascending: false }).limit(1)) as { order_index: number }[]
           nuevas.forEach((f, i) => { if (f.order_index === undefined) f.order_index = (max[0]?.order_index ?? -1) + 1 + i })
         }
+        // Explícitos: en un alta de varias filas, lo que falte en una entra como null.
+        if (tipo === 'por_reservar') nuevas.forEach(f => { f.kind ??= 'other'; f.currency ??= 'EUR' })
         if (tipo === 'avisos') nuevas.forEach(f => { if (f.type === undefined) f.type = 'custom' })
         salida.push(...await q(c.db.from(t.tabla).insert(nuevas).select()) as Fila[])
       }
@@ -899,7 +906,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'borrar_filas', title: 'Borrar datos', annotations: BORRA,
-    description: 'Borra por id gastos, reservas, equipaje, avisos, viajeros, alertas de un día, lugares, guías, trayectos, versiones o audioguías (con su audio). No se puede deshacer. No sirve para viajes: los viajes solo se borran desde la app.',
+    description: 'Borra por id gastos, reservas, lo que queda por reservar, equipaje, avisos, viajeros, alertas de un día, lugares, guías, trayectos, versiones o audioguías (con su audio). No se puede deshacer. No sirve para viajes: los viajes solo se borran desde la app.',
     inputSchema: obj({
       trip_id: TRIP, tipo: { type: 'string', enum: [...TIPOS_DATOS, 'audioguias'] },
       ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 100 },

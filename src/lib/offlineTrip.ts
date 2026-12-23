@@ -5,6 +5,7 @@ import { itineraryKeys } from '@/lib/queries/itinerary'
 import { docKeys } from '@/lib/queries/documents'
 import { travelerKeys } from '@/lib/queries/travelers'
 import { expenseKeys } from '@/lib/queries/expenses'
+import { bookingKeys, fetchBookings } from '@/lib/queries/bookings'
 import { packingKeys } from '@/lib/queries/packing'
 import { reminderKeys } from '@/lib/queries/reminders'
 import { placeKeys } from '@/lib/queries/places'
@@ -163,6 +164,7 @@ export async function prefetchTripOffline(
       if (error) throw error
       return data
     } },
+    { name: 'bookings', label: 'reservas', key: bookingKeys.all(tripId), fn: () => fetchBookings(tripId) },
     { name: 'reminders', key: reminderKeys.byTrip(tripId), fn: sel('reminders', { col: 'remind_at' }) },
     { name: 'places', key: placeKeys.all(tripId), fn: sel('favorite_places', { col: 'created_at' }) },
     { name: 'journal', key: journalKeys.photos(tripId), fn: sel('journal_photos', { col: 'created_at' }) },
