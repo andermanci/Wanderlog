@@ -4,14 +4,16 @@ import { ArrowLeft, ArrowRight, Clock, Send } from 'lucide-react'
 import { Button, IconButton, Notice } from '@/design'
 import { FALLBACK_COVERS } from '@/lib/coverFallbacks'
 import { MARCA } from '@/lib/marca'
+import { useColorBarra } from '@/lib/colorBarra'
 import { cn } from '@/lib/utils'
+import { useSiempreClaro } from '@/store/a11yStore'
 import {
   PASOS, RITMO, falta, nombreMes, primerPendiente, resumenGrupo, type Paso, type Respuestas,
 } from '../../../supabase/functions/_shared/tripRequest'
 import { borrarBorrador, guardarBorrador, leerBorrador } from './borrador'
 import { destinoPorNombre } from './destinos'
 import { SinEscena } from './escena/SinEscena'
-import { estacionDe, type Encuadre, type EstadoEscena } from './escena/tipos'
+import { colorArriba, estacionDe, type Encuadre, type EstadoEscena } from './escena/tipos'
 import { PantallaPaso } from './pasos'
 import { TITULOS } from './titulos'
 import { Billete, Ruta, type DatosBillete } from './piezas'
@@ -40,6 +42,7 @@ function cuandoTexto(r: Respuestas): string {
 }
 
 export function RequestPage() {
+  useSiempreClaro()
   const [params, setParams] = useSearchParams()
   const [r, setR] = useState(leerBorrador)
   const [enviada, setEnviada] = useState<{ billete: DatosBillete; prueba: boolean } | null>(null)
@@ -152,14 +155,16 @@ export function RequestPage() {
   }), [momento, destino, origen, r.destinoModo, mes, r.adultos, r.menores.length, alojamiento, r.ritmo, interesesClave])
 
   const portada = momento === 'portada'
+  useColorBarra(colorArriba(escena), portada)
   const claro = !EN_GLOBO.includes(momento) && momento !== 'comida' && !sinEscena
 
   return (
-    <div className="min-h-dvh bg-background lg:h-dvh lg:overflow-hidden">
+    <div className="min-h-svh bg-background lg:h-dvh lg:overflow-hidden">
+      {/* svh y no dvh: en cada paso vuelve la barra del navegador, y con dvh la isla cambiaba de alto. */}
       <div className={cn(
-        'fixed inset-x-0 top-0 overflow-hidden bg-[#0b1024] transition-[height] duration-700 ease-out lg:h-dvh',
-        portada ? 'h-dvh' : 'h-[42dvh]',
-      )}>
+        'fixed inset-x-0 top-0 overflow-hidden transition-[height] duration-700 ease-out lg:h-dvh',
+        portada ? 'h-svh' : 'h-[42svh]',
+      )} style={{ backgroundColor: colorArriba(escena) }}>
         {sinEscena
           ? <><img src={FALLBACK_COVERS[Math.max(0, indice) % FALLBACK_COVERS.length]} alt="" className="absolute inset-0 size-full object-cover" /><div className="photo-scrim absolute inset-0" /></>
           : (
@@ -177,8 +182,8 @@ export function RequestPage() {
       )}>{MARCA}</p>
 
       {portada && (
-        <div className="pointer-events-none relative flex min-h-dvh flex-col justify-end text-white">
-          <div className="absolute inset-0 bg-linear-to-t from-[#0b1024] via-[#0b1024]/45 to-transparent lg:bg-linear-to-r lg:from-[#0b1024]/80 lg:via-transparent" />
+        <div className="pointer-events-none relative flex min-h-svh flex-col justify-end text-white">
+          <div className="absolute inset-0 bg-linear-to-t from-[#13204a] via-[#13204a]/45 to-transparent lg:bg-linear-to-r lg:from-[#13204a]/80 lg:via-transparent" />
           <div className="relative max-w-2xl px-5 pb-10 md:px-10 md:pb-16 animate-rise">
             <h1 ref={titulo} tabIndex={-1} className="font-serif text-5xl font-medium leading-[1.02] tracking-tight outline-none md:text-7xl">¿A dónde te llevamos?</h1>
             <p className="mt-4 max-w-lg text-lg leading-relaxed text-white/85">
@@ -195,7 +200,7 @@ export function RequestPage() {
       {momento !== 'portada' && momento !== 'enviada' && (
         <form
           noValidate onSubmit={seguir}
-          className="relative z-10 mt-[calc(42dvh-1.75rem)] flex min-h-[calc(58dvh+1.75rem)] flex-col rounded-t-3xl bg-background shadow-float animate-rise lg:absolute lg:inset-y-6 lg:right-6 lg:mt-0 lg:min-h-0 lg:rounded-3xl"
+          className="relative z-10 mt-[calc(42svh-1.75rem)] flex min-h-[calc(58svh+1.75rem)] flex-col rounded-t-3xl bg-background shadow-float animate-rise lg:absolute lg:inset-y-6 lg:right-6 lg:mt-0 lg:min-h-0 lg:rounded-3xl"
           style={ancha ? { width: ANCHO_PANEL } : undefined}
         >
           <header className="flex items-center gap-3 px-4 pb-2 pt-4 lg:px-6 lg:pt-5">
@@ -231,7 +236,7 @@ export function RequestPage() {
 
       {enviada && (
         <section
-          className="relative z-10 mt-[calc(42dvh-1.75rem)] min-h-[calc(58dvh+1.75rem)] rounded-t-3xl bg-background px-5 pb-10 pt-8 shadow-float animate-rise lg:absolute lg:bottom-auto lg:right-6 lg:top-1/2 lg:mt-0 lg:min-h-0 lg:-translate-y-1/2 lg:rounded-3xl lg:px-8"
+          className="relative z-10 mt-[calc(42svh-1.75rem)] min-h-[calc(58svh+1.75rem)] overflow-x-clip rounded-t-3xl bg-background px-5 pb-10 pt-8 shadow-float animate-rise lg:absolute lg:bottom-auto lg:right-6 lg:top-1/2 lg:mt-0 lg:min-h-0 lg:-translate-y-1/2 lg:rounded-3xl lg:px-8"
           style={ancha ? { width: ANCHO_PANEL } : undefined}
         >
           <h1 ref={titulo} tabIndex={-1} className="font-serif text-4xl font-medium leading-[1.05] tracking-tight outline-none">¡Despegamos{enviada.billete.nombre && `, ${enviada.billete.nombre.split(' ')[0]}`}!</h1>

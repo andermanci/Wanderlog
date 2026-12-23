@@ -69,7 +69,7 @@ export function AppEnVideo() {
   }
 
   return (
-    <section className="bg-linear-to-b from-[#fde8e4] to-background to-60% dark:from-background">
+    <section className="bg-linear-to-b from-[#fde8e4] to-background to-60%">
       <div className="mx-auto grid max-w-6xl items-center gap-x-20 gap-y-8 px-5 py-16 md:px-10 md:py-24 lg:grid-cols-[1fr_auto]">
         <div className="min-w-0">
           <h2 className="title-hero max-w-lg">Todo el viaje, en tu móvil</h2>

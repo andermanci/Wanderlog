@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { Globo } from './Globo'
 import { Isla } from './Isla'
 import { amort, soltarMateriales, suave } from './util'
-import type { EstadoEscena } from './tipos'
+import { ESPACIO, type EstadoEscena } from './tipos'
 
 interface Opciones {
   lienzo: HTMLCanvasElement
@@ -45,7 +45,7 @@ export class Motor {
     this.r.toneMapping = THREE.NeutralToneMapping
     this.r.toneMappingExposure = 1
     this.r.shadowMap.enabled = true
-    this.r.setClearColor('#0b1024')
+    this.r.setClearColor(ESPACIO)
     this.pixeles = Math.min(window.devicePixelRatio || 1, o.ligero ? 1.75 : 2)
     this.r.setPixelRatio(this.pixeles)
     this.globo = new Globo(this.r, o.ligero, () => { if (this.vivo) { o.alListo(); this.pedir() } })
@@ -111,6 +111,8 @@ export class Motor {
       s.aspecto = (ancho - Math.abs(tapado)) / alto
       s.camara.setViewOffset(ancho, alto, tapado / 2, bajo / 2, ancho, alto)
     }
+    // Cambiar el tamaño borra el lienzo: se repinta ya, o se vería un parpadeo.
+    if (this.antes) this.dibujar()
     this.pedir()
   }
 
@@ -123,6 +125,12 @@ export class Motor {
 
   private pedir() {
     if (this.vivo && !this.fuera && !this.cuadro) this.cuadro = requestAnimationFrame(this.pintar)
+  }
+
+  private dibujar() {
+    const s = this.paso < 0.5 ? this.globo : this.isla
+    s.camara.updateProjectionMatrix()
+    this.r.render(s.escena, s.camara)
   }
 
   private pintar = (ahora: number) => {
@@ -143,12 +151,11 @@ export class Motor {
 
     if (enGlobo) {
       this.globo.avanzar(dt, this.t, this.paso * 2, this.o.quieto)
-      this.r.render(this.globo.escena, this.globo.camara)
     } else {
       this.isla.arrastre.x = amort(this.isla.arrastre.x, 0, 0.35, dt)
       this.isla.avanzar(dt, this.t, this.o.quieto)
-      this.r.render(this.isla.escena, this.isla.camara)
     }
+    this.dibujar()
     const p = enGlobo && this.paso < 0.05 ? this.globo.proyectarPin() : null
     const s = this.o.etiqueta.style
     s.opacity = p ? '1' : '0'

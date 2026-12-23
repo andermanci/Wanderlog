@@ -1,15 +1,17 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Check, ChevronDown, CircleUserRound, X } from 'lucide-react'
 import { Button } from '@/design'
 import { MARCA } from '@/lib/marca'
+import { useColorBarra } from '@/lib/colorBarra'
 import { cn } from '@/lib/utils'
+import { useSiempreClaro } from '@/store/a11yStore'
 import { AppEnVideo } from './AppEnVideo'
 import { Audioguia } from './Audioguia'
 import { Contador } from '@/features/request/piezas'
 import { destinoPorNombre } from '@/features/request/destinos'
 import { SinEscena } from '@/features/request/escena/SinEscena'
-import type { EstadoEscena } from '@/features/request/escena/tipos'
+import { ESPACIO, colorArriba, type EstadoEscena } from '@/features/request/escena/tipos'
 import { TARIFA, precioViaje } from '../../../supabase/functions/_shared/tarifa'
 // Imágenes sacadas de la propia escena 3D y de la app con un viaje de ejemplo.
 import globoFijo from '@/assets/portada/portada-globo.webp'
@@ -77,6 +79,7 @@ function Pedir({ children = 'Pedir mi viaje', className }: { children?: ReactNod
 
 /** La portada pública: qué hacemos, cuánto cuesta y cómo pedirlo. */
 export function LandingPage() {
+  useSiempreClaro()
   const [tramo, setTramo] = useState(0)
   const [abajo, setAbajo] = useState(false)
   const [turno, setTurno] = useState(0)
@@ -127,10 +130,12 @@ export function LandingPage() {
     () => tramo === 0 ? { ...TRAMOS[0], lejos: hueco.lejos, destino: { lat: destino.lat, lng: destino.lng } } : TRAMOS[tramo],
     [tramo, destino, hueco.lejos],
   )
+  useColorBarra(abajo ? null : colorArriba(escena), tramo === 0)
 
   return (
-    <div className="bg-background">
-      <header className={cn(
+    <div className="bg-background" style={tramo === 0 ? { backgroundColor: ESPACIO } : undefined}>
+      {/* En el móvil lleva el color del cielo: Safari tiñe su barra con el de lo que haya pegado arriba. */}
+      <header style={!abajo && tramo > 0 && hueco.ancho < 1024 ? { backgroundColor: colorArriba(escena) } : undefined} className={cn(
         'fixed inset-x-0 top-0 z-30 pt-safe transition-colors duration-500',
         abajo ? 'border-b border-border bg-background text-foreground' : tramo === 0 ? 'text-white' : 'text-[#2b1c14]',
       )}>
@@ -154,7 +159,7 @@ export function LandingPage() {
 
       <main>
         <div ref={historia} id="inicio" className="relative">
-          <div className={cn('sticky top-0 h-lvh overflow-hidden', tramo === 0 || !sinEscena ? 'bg-[#0b1024]' : 'bg-linear-to-b from-[#8cc7e8] to-[#fde8e4]')}>
+          <div className={cn('sticky top-0 h-lvh overflow-hidden', tramo > 0 && sinEscena && 'bg-linear-to-b to-[#fde8e4]')} style={{ backgroundColor: colorArriba(escena), '--tw-gradient-from': colorArriba(escena) } as CSSProperties}>
             {(tramo === 0 || !sinEscena) && (
               <img src={globoFijo} alt="" style={sitioDelGlobo(hueco)} className="absolute max-w-none mask-[radial-gradient(closest-side,black_88%,transparent)]" />
             )}
@@ -171,7 +176,7 @@ export function LandingPage() {
                 </SinEscena>
               )}
             <div className={cn(
-              'pointer-events-none absolute inset-0 bg-linear-to-t from-[#0b1024] from-30% via-[#0b1024]/50 via-50% to-transparent to-70% transition-opacity duration-500 lg:hidden',
+              'pointer-events-none absolute inset-0 bg-linear-to-t from-[#13204a] from-30% via-[#13204a]/50 via-50% to-transparent to-70% transition-opacity duration-500 lg:hidden',
               tramo === 0 ? 'opacity-100' : 'opacity-0',
             )} />
           </div>
@@ -193,7 +198,7 @@ export function LandingPage() {
             {/* Ancha: la tarjeta se queda quieta junto a la isla y cambia de texto. Móvil: se ve la isla y una hoja sube
                 con el dedo; nada se queda clavado mientras se desliza. */}
             <section aria-label="Cómo funciona" className="pt-[62svh] lg:h-[160svh] lg:pt-0">
-              <div className="pointer-events-auto rounded-t-[2rem] bg-[#fde8e4] px-5 pt-9 dark:bg-background md:px-10 lg:pointer-events-none lg:sticky lg:top-0 lg:flex lg:h-svh lg:items-center lg:rounded-none lg:bg-transparent lg:pt-0 lg:dark:bg-transparent">
+              <div className="pointer-events-auto rounded-t-[2rem] bg-[#fde8e4] px-5 pt-9 md:px-10 lg:pointer-events-none lg:sticky lg:top-0 lg:flex lg:h-svh lg:items-center lg:rounded-none lg:bg-transparent lg:pt-0">
                 <div className="grid w-full gap-8 sm:grid-cols-2 lg:pointer-events-auto lg:max-w-md lg:grid-cols-1 lg:gap-0 lg:rounded-3xl lg:bg-background lg:p-9 lg:shadow-float">
                   {PASOS.map(([titulo, texto], i) => (
                     <div key={titulo} className={cn('lg:col-start-1 lg:row-start-1 lg:transition-[opacity,translate] lg:duration-500', Math.max(1, tramo) === i + 1 ? 'lg:opacity-100 lg:delay-200' : cn('lg:opacity-0', i ? 'lg:translate-y-3' : 'lg:-translate-y-3'))}>

@@ -124,7 +124,7 @@ export function Billete({ nombre, origen, destino, cuando, quienes, cortada }: D
   )
   const mitad = 'bg-card border border-border shadow-raised transition-transform duration-700 ease-out'
   return (
-    <div className="flex" aria-label="Resumen de tu solicitud">
+    <div className={cn('flex', cortada && 'pr-4')} aria-label="Resumen de tu solicitud">
       <div className={cn(mitad, 'min-w-0 flex-1 rounded-2xl border-r-0 p-4')}>
         <div className="flex items-center gap-3">
           <p className="font-serif text-3xl font-medium tracking-tight" aria-hidden="true">{origen ? codigo(origen) : '· · ·'}</p>
@@ -142,7 +142,7 @@ export function Billete({ nombre, origen, destino, cuando, quienes, cortada }: D
       </div>
       <div
         aria-hidden="true"
-        className={cn(mitad, 'relative grid w-16 shrink-0 origin-bottom-left place-items-center rounded-2xl border-l-2 border-l-border-strong [border-left-style:dashed]', cortada && 'translate-x-3 translate-y-1 rotate-6')}
+        className={cn(mitad, 'relative grid w-16 shrink-0 origin-bottom-left place-items-center rounded-2xl border-l-2 border-l-border-strong [border-left-style:dashed]', cortada && 'translate-x-1.5 translate-y-1 rotate-[4deg]')}
       >
         <div className="h-24 w-7" style={{ background: 'repeating-linear-gradient(to bottom, var(--foreground) 0 2px, transparent 2px 4px, var(--foreground) 4px 8px, transparent 8px 11px, var(--foreground) 11px 12px, transparent 12px 15px)' }} />
       </div>

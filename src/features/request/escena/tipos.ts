@@ -2,6 +2,15 @@ export interface Punto { lat: number; lng: number }
 export type Estacion = 'invierno' | 'primavera' | 'verano' | 'otono'
 export type Encuadre = 'general' | 'grupo' | 'alojamiento' | 'camino' | 'mesa'
 
+/** El espacio alrededor del globo. Azul y no negro: también tiñe la barra del navegador. Está repetido en las clases de las pantallas (`#13204a`). */
+export const ESPACIO = '#13204a'
+/** Arriba y abajo del cielo de la isla. */
+export const CIELO: Record<Estacion | 'noche', [string, string]> = {
+  primavera: ['#8cc7e8', '#fde8e4'], verano: ['#5fb4e6', '#fff0d2'], otono: ['#8fb3cf', '#fbd9b0'], invierno: ['#9fbfd8', '#eef3f8'], noche: ['#1c2350', '#d98a78'],
+}
+/** El color de arriba del todo, para que la barra del navegador siga a la escena. */
+export const colorArriba = (e: EstadoEscena) => e.vista === 'globo' ? ESPACIO : CIELO[e.noche ? 'noche' : e.estacion][0]
+
 /** Lo que la escena necesita saber del formulario. Nada de textos personales. */
 export interface EstadoEscena {
   vista: 'globo' | 'isla'

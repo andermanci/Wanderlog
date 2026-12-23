@@ -1,4 +1,6 @@
 import { useEffect, lazy, Suspense } from 'react'
+import { useAuthStore } from '@/store/authStore'
+import { useSiempreClaro } from '@/store/a11yStore'
 import { BrowserRouter, Routes, Route, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { QueryClient, useQueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
@@ -88,6 +90,9 @@ function ToPlan({ extra }: { extra: Record<string, string> }) {
 const CACHE_SCHEMA = '1' 
 
 function PageFallback() {
+  // Si lo que carga es la portada o la solicitud, sin un destello en oscuro antes.
+  const publica = ['/', '/solicitar'].includes(window.location.pathname)
+  useSiempreClaro(publica && !useAuthStore.getState().session)
   return (
     <div className="p-4 space-y-3 max-w-4xl mx-auto w-full">
       <Skeleton className="h-8 w-48" />

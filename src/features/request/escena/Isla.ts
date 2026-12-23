@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { amort, azar, crearAvion, malla, mat, soltar, suave } from './util'
 import type { Encuadre, Estacion, EstadoEscena } from './tipos'
+import { CIELO } from './tipos'
 
 // La isla en miniatura. Todo está modelado aquí, sin archivos: cada respuesta
 // del formulario hace crecer (o encoger) una pieza.
@@ -25,13 +26,12 @@ const cil = (r1: number, r2: number, h: number, m: THREE.Material, x = 0, y = 0,
   malla(new THREE.CylinderGeometry(r1, r2, h, lados), m, x, y + h / 2, z)
 const liso = (c: string, extra?: THREE.MeshStandardMaterialParameters) => mat(c, { flatShading: false, ...extra })
 
-const ESTACIONES: Record<Estacion, { hierba: string; copas: string[]; cielo: [string, string]; sol: string; mota: string }> = {
-  primavera: { hierba: '#8fbf62', copas: ['#f3a9bd', '#f7c6d0', '#7fb45c'], cielo: ['#8cc7e8', '#fde8e4'], sol: '#fff0dc', mota: '#ffc9d6' },
-  verano: { hierba: '#79b356', copas: ['#4f9a52', '#66ab4e', '#3f8a58'], cielo: ['#5fb4e6', '#fff0d2'], sol: '#fff0cf', mota: '#fff3c4' },
-  otono: { hierba: '#b3a653', copas: ['#d9702c', '#e59b38', '#b8472a'], cielo: ['#8fb3cf', '#fbd9b0'], sol: '#ffdcae', mota: '#e0803a' },
-  invierno: { hierba: '#eef3f6', copas: ['#dfeaf0', '#f6fafc', '#b9d3cf'], cielo: ['#9fbfd8', '#eef3f8'], sol: '#eef4ff', mota: '#ffffff' },
+const ESTACIONES: Record<Estacion, { hierba: string; copas: string[]; sol: string; mota: string }> = {
+  primavera: { hierba: '#8fbf62', copas: ['#f3a9bd', '#f7c6d0', '#7fb45c'], sol: '#fff0dc', mota: '#ffc9d6' },
+  verano: { hierba: '#79b356', copas: ['#4f9a52', '#66ab4e', '#3f8a58'], sol: '#fff0cf', mota: '#fff3c4' },
+  otono: { hierba: '#b3a653', copas: ['#d9702c', '#e59b38', '#b8472a'], sol: '#ffdcae', mota: '#e0803a' },
+  invierno: { hierba: '#eef3f6', copas: ['#dfeaf0', '#f6fafc', '#b9d3cf'], sol: '#eef4ff', mota: '#ffffff' },
 }
-const NOCHE_CIELO: [string, string] = ['#1c2350', '#d98a78']
 
 /** Punto redondo de bordes suaves, para la nieve y los pétalos. */
 function redonda(): THREE.CanvasTexture {
@@ -103,7 +103,7 @@ export class Isla {
 
     this.cielo = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
-      uniforms: { arriba: { value: new THREE.Color(ESTACIONES.verano.cielo[0]) }, abajo: { value: new THREE.Color(ESTACIONES.verano.cielo[1]) }, noche: { value: 0 } },
+      uniforms: { arriba: { value: new THREE.Color(CIELO.verano[0]) }, abajo: { value: new THREE.Color(CIELO.verano[1]) }, noche: { value: 0 } },
       vertexShader: 'varying vec4 vC; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); vC=gl_Position; }',
       fragmentShader: `uniform vec3 arriba,abajo; uniform float noche; varying vec4 vC;
         float h(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); }
@@ -648,7 +648,7 @@ export class Isla {
     this.noche = amort(this.noche, e.noche ? 1 : 0, 2 * k, dt)
     this.hierba.color.lerp(c.set(E.hierba), f)
     this.copas.forEach((m, i) => m.color.lerp(c.set(E.copas[i]), f))
-    const cielo = e.noche ? NOCHE_CIELO : E.cielo
+    const cielo = CIELO[e.noche ? 'noche' : e.estacion]
     ;(this.cielo.uniforms.arriba.value as THREE.Color).lerp(c.set(cielo[0]), f)
     ;(this.cielo.uniforms.abajo.value as THREE.Color).lerp(c.set(cielo[1]), f)
     this.cielo.uniforms.noche.value = this.noche
