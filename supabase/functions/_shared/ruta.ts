@@ -243,6 +243,14 @@ export function avisosNuevos(p: Propuesta, m: Marcas, c: Contexto, horarios?: Ma
   return comprobar(aplicar(p, m), c, horarios).filter(a => a.fecha && !ya.has(`${a.fecha} ${a.texto}`))
 }
 
+/** Los blogs de viajeros son la fuente principal de ideas. Dos artículos de la misma web cuentan como uno. */
+export const BLOGS = 3
+export function faltanBlogs(p: Propuesta): Aviso[] {
+  const n = new Set(p.fuentes.filter(f => f.tipo === 'blog').map(f => new URL(f.url).hostname.replace(/^www\./, ''))).size
+  if (n >= BLOGS) return []
+  return [{ nivel: 'grave', fecha: null, texto: `${n === 0 ? 'No hay ningún blog de viajeros' : n === 1 ? 'Solo hay un blog de viajeros' : `Solo hay ${n} blogs de viajeros`} entre las fuentes: hacen falta al menos ${BLOGS} distintos, leídos de verdad.` }]
+}
+
 /** Lo recomendado y, además, que cada alternativa de los días también cabe si se elige. */
 export function comprobarTodo(p: Propuesta, c: Contexto, horarios: Map<string, Horario> = new Map()): Aviso[] {
   const base = comprobar(p, c, horarios), out = [...base]

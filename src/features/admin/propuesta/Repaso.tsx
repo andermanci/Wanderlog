@@ -18,6 +18,9 @@ function Plegable({ titulo, children }: { titulo: string; children: ReactNode })
     </details>
   )
 }
+const FUENTE = { blog: 'Blog de viajeros', agencia: 'Agencia de viajes', opiniones: 'Opiniones de viajeros', oficial: 'Web oficial' }
+const ORDEN_FUENTES = ['blog', 'opiniones', 'agencia', 'oficial', 'otra', null] as const
+
 export const ListaAvisos = ({ xs }: { xs: Aviso[] }) => <ul className="mt-2 list-disc space-y-1 pl-5">{xs.map((a, i) => <li key={i}>{a.fecha && <span className="font-medium">{formatDate(a.fecha, 'EEE d')}: </span>}{a.texto}</li>)}</ul>
 
 /** El final: cómo queda, cuánto cuesta y qué tiene que hacer Claude. */
@@ -119,7 +122,7 @@ export function Repaso({ p, suma, tope, ir, previa = null, respondida, texto, gu
           <h2 className="title-section">Solo para vosotros</h2>
           {p.dudas.length > 0 && <Plegable titulo={`Lo que no ha podido confirmar (${p.dudas.length})`}><ul className="list-disc space-y-1.5 pl-5">{p.dudas.map((d, i) => <li key={i}>{d}</li>)}</ul></Plegable>}
           {leves.length > 0 && <Plegable titulo={`Detalles que conviene mirar (${leves.length})`}><ListaAvisos xs={leves} />{p.motivo_avisos && <p className="mt-3"><span className="font-medium">Claude lo explica así: </span>{p.motivo_avisos}</p>}</Plegable>}
-          {p.fuentes.length > 0 && <Plegable titulo={`De dónde lo ha sacado (${p.fuentes.length})`}><ul className="space-y-2">{p.fuentes.map((f, i) => <li key={i} className="break-words"><a href={f.url} target="_blank" rel="noreferrer" className="font-medium text-accent-foreground hover:underline">{f.titulo}</a>{f.para && <span className="block text-muted-foreground">{f.para}</span>}</li>)}</ul></Plegable>}
+          {p.fuentes.length > 0 && <Plegable titulo={`De dónde lo ha sacado (${p.fuentes.length})`}><ul className="space-y-2">{ORDEN_FUENTES.flatMap(t => p.fuentes.filter(f => f.tipo === t)).map((f, i) => <li key={i} className="break-words">{f.tipo && f.tipo !== 'otra' && <span className="block text-sm text-muted-foreground">{FUENTE[f.tipo]}</span>}<a href={f.url} target="_blank" rel="noreferrer" className="font-medium text-accent-foreground hover:underline">{f.titulo}</a>{f.para && <span className="block text-muted-foreground">{f.para}</span>}</li>)}</ul></Plegable>}
         </section>
       )}
       {!cerrada && cliente && !respondida && (

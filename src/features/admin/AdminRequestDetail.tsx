@@ -11,6 +11,7 @@ import { cn, formatDate } from '@/lib/utils'
 import type { AdminRequest } from '@/types/database'
 import { bloques, cuentas, resumenGrupo, textoDestino, textoPresupuesto } from '../../../supabase/functions/_shared/tripRequest'
 import { textoParaClaude } from '../../../supabase/functions/_shared/encargo'
+import { Avance } from './Avance'
 import { EscribirCliente } from './EscribirCliente'
 import { correoA } from './mensajes'
 import { TablaSkeleton } from './piezas'
@@ -97,6 +98,7 @@ function Detalle({ s }: { s: AdminRequest }) {
             </Notice>
           )}
           {!s.avisada_at && <Notice tone="warning" icon={MailWarning}>El correo de aviso de esta solicitud no llegó a salir.</Notice>}
+          {(s.status === 'aceptada' || s.status === 'en_revision') && <Avance s={s} />}
           {activa && <Preparar s={s} escribir={() => setEscribir(true)} />}
           <EscribirCliente s={s} open={escribir} onOpenChange={setEscribir} />
 
@@ -224,7 +226,7 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
       <Card asChild>
         <ol>
           <PasoDe n={1} titulo="Pásaselo a Claude" hecho={hechos[0]} toca={toca === 0}
-            texto={hechos[0] ? 'Ya tiene el encargo.' : 'Pégalo en un chat nuevo con los conectores y la búsqueda web activados. No lleva su nombre, correo ni teléfono.'}>
+            texto={hechos[0] ? 'Ya tiene el encargo.' : 'Pégalo en un chat nuevo con los conectores y la búsqueda web activados. No lleva su nombre, correo ni teléfono. Verás aquí lo que va haciendo.'}>
             <Button variant={toca === 0 ? 'primary' : 'ghost'} size={toca === 0 ? 'md' : 'sm'} className={cn(toca !== 0 && '-ml-3')} onClick={copiar}><Copy aria-hidden="true" />{hechos[0] ? 'Copiar otra vez para Claude' : 'Copiar para Claude'}</Button>
           </PasoDe>
           <PasoDe n={2} titulo="Elige en su propuesta" hecho={hechos[1]} toca={toca === 1}

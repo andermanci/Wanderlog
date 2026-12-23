@@ -8,6 +8,7 @@ import type {
   AdminUserRow, AdminUserTripRow, AdminEvents, DeleteUserPreviewRow,
   AdminProposal, AdminRequest, AdminRequestRow, ProposalLink, RequestStatus,
 } from '@/types/database'
+import { FIN, type Apunte } from '../../../supabase/functions/_shared/avance'
 import type { Accion, Marcas } from '../../../supabase/functions/_shared/propuesta'
 import type { Resumen } from '@/lib/analytics/aggregate'
 
@@ -467,5 +468,24 @@ export function useLinkAction(requestId: string) {
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: adminKeys.propuesta(requestId) }),
     onError: (e: unknown) => { toast.error((e as { message?: string } | null)?.message || 'No se ha podido hacer') },
+  })
+}
+
+/** Lo que va haciendo Claude. Se mira a menudo solo mientras hay movimiento. */
+export function useProgress(requestId: string, activa: boolean) {
+  return useQuery({
+    queryKey: [...adminKeys.solicitud(requestId), 'avance'], enabled: activa,
+    staleTime: 0, refetchOnWindowFocus: 'always',
+    refetchInterval: q => {
+      const u = q.state.data?.at(-1)
+      return u && !Object.values(FIN).includes(u.fase) && Date.now() - Date.parse(u.created_at) < 60 * 60_000 ? 8_000 : 30_000
+    },
+    queryFn: async (): Promise<Apunte[]> => {
+      const { data, error } = await supabase.rpc('admin_request_progress', { p_request: requestId })
+      // Sin la migración 073 todavía no hay nada que enseñar: no es un fallo.
+      if (error?.code === 'PGRST202') return []
+      if (error) throw error
+      return data
+    },
   })
 }

@@ -43,6 +43,9 @@ export interface Fechas { id: string; desde: string; hasta: string; coste: numbe
 export interface Ajuste { id: string; titulo: string; detalle: string; diferencia: number | null }
 export interface Aviso { nivel: 'grave' | 'leve'; fecha: string | null; texto: string }
 
+export const TIPOS_FUENTE = ['blog', 'agencia', 'opiniones', 'oficial', 'otra'] as const
+export interface Fuente { titulo: string; url: string; para: string; tipo: typeof TIPOS_FUENTE[number] | null }
+
 export interface Propuesta {
   titulo: string
   resumen: string
@@ -56,7 +59,7 @@ export interface Propuesta {
   dinero: { concepto: string; importe: number; real: boolean }[]
   preguntas: { id: string; pregunta: string; opciones: string[] }[]
   dudas: string[]
-  fuentes: { titulo: string; url: string; para: string }[]
+  fuentes: Fuente[]
   avisos: Aviso[]
   motivo_avisos: string
   /** Cómo era la versión anterior, para enseñar qué ha cambiado. La pone el conector. */
@@ -166,7 +169,7 @@ export function limpiarPropuesta(x: unknown): Propuesta {
     dinero: lista(p.dinero, 20).map(v => ({ concepto: texto(obj(v).concepto, 120), importe: euros(obj(v).importe) ?? 0, real: obj(v).real === true })).filter(d => d.concepto),
     preguntas: lista(p.preguntas, 10).map((v, i) => ({ id: `q${i + 1}`, pregunta: texto(obj(v).pregunta, 400), opciones: textos(obj(v).opciones, 6, 120) })).filter(q => q.pregunta),
     dudas: textos(p.dudas, 20, 500),
-    fuentes: lista(p.fuentes, 40).map(v => ({ titulo: texto(obj(v).titulo, 200), url: enlace(obj(v).url) ?? '', para: texto(obj(v).para, 300) })).filter(f => f.titulo && f.url),
+    fuentes: lista(p.fuentes, 40).map(v => ({ titulo: texto(obj(v).titulo, 200), url: enlace(obj(v).url) ?? '', para: texto(obj(v).para, 300), tipo: TIPOS_FUENTE.find(t => t === obj(v).tipo) ?? null })).filter(f => f.titulo && f.url),
     avisos: lista(p.avisos, 200).map((v): Aviso => ({ nivel: obj(v).nivel === 'grave' ? 'grave' : 'leve', fecha: esFecha(obj(v).fecha) ? obj(v).fecha as string : null, texto: texto(obj(v).texto, 500) })).filter(a => a.texto),
     motivo_avisos: texto(p.motivo_avisos, 2000), previa: limpiarPrevia(p.previa),
   }

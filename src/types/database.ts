@@ -1,4 +1,5 @@
 import type { Contestado } from '../../supabase/functions/_shared/tripRequest'
+import type { Apunte } from '../../supabase/functions/_shared/avance'
 import type { Accion, Marcas } from '../../supabase/functions/_shared/propuesta'
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
@@ -1130,6 +1131,7 @@ export type Database = {
         Args: { p_request: string }
         Returns: AdminProposal[]
       }
+      admin_request_progress: { Args: { p_request: string }; Returns: Apunte[] }
       admin_proposal_link: { Args: { p_request: string }; Returns: ProposalLink[] }
       admin_proposal_share: { Args: { p_request: string; p_proposal: string }; Returns: undefined }
       admin_proposal_unshare: { Args: { p_request: string }; Returns: undefined }

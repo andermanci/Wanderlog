@@ -12,9 +12,10 @@ import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { registrarUso } from '../_shared/usage.ts'
 import { textoDestino, textoFechas, textoGrupo, textoPresupuesto, type Contestado } from '../_shared/tripRequest.ts'
 import { textoParaClaude, textoMarcado, textoRespuesta } from '../_shared/encargo.ts'
-import { juntar, limpiarMarcas, limpiarPropuesta, TIPOS_BLOQUE, type Accion, type Propuesta } from '../_shared/propuesta.ts'
+import { juntar, limpiarMarcas, limpiarPropuesta, TIPOS_BLOQUE, TIPOS_FUENTE, type Accion, type Propuesta } from '../_shared/propuesta.ts'
+import { FIN, IDS_FASE } from '../_shared/avance.ts'
 import { resumirPrevia } from '../_shared/novedades.ts'
-import { comprobarTodo, contexto, situar, type Horario } from '../_shared/ruta.ts'
+import { comprobarTodo, contexto, faltanBlogs, situar, type Horario } from '../_shared/ruta.ts'
 
 export interface Ctx { db: SupabaseClient; userId: string; token: string }
 type Args = Record<string, unknown>
@@ -460,6 +461,19 @@ async function solicitud(c: Ctx, id: string): Promise<Solicitud> {
   const [s] = await rpcSolicitud<Solicitud[]>(c, 'admin_request', { p_id: id })
   return s ?? err('No hay ninguna solicitud aceptada con ese id. Si es nueva, el usuario tiene que aceptarla antes en el panel.')
 }
+
+// ---- Lo que va haciendo Claude (073). Solo informa: si falla, no se para nada.
+async function apuntar(c: Ctx, id: string, fase: string, texto: string, x: { queda?: unknown; enlace?: unknown; place_id?: unknown } = {}): Promise<boolean> {
+  const corto = (v: unknown, n: number) => typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null
+  const enlace = corto(x.enlace, 1001)
+  const { error } = await c.db.rpc('admin_request_log', {
+    p_request: id, p_fase: fase, p_texto: texto.trim().slice(0, 400), p_queda: corto(x.queda, 400),
+    p_enlace: enlace && enlace.length <= 1000 && /^https?:\/\//.test(enlace) ? enlace : null, p_place: corto(x.place_id, 300),
+  })
+  if (error) console.error('[mcp] avance sin apuntar', error.message)
+  return !error
+}
+const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 
 // ---- Propuestas (071): lo que se decide antes de crear el viaje.
 
@@ -1256,6 +1270,23 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: 'contar_avance', title: 'Contar lo que vas haciendo', annotations: ESCRIBE,
+    description: 'Le cuenta al usuario, en su panel y en directo, qué estás haciendo con una solicitud, qué has encontrado y qué te queda. Úsala al empezar cada fase y con cada hallazgo o decisión que merezca la pena. No sustituye a guardar_propuesta.',
+    inputSchema: obj({
+      solicitud_id: SOLICITUD,
+      fase: { type: 'string', enum: IDS_FASE, description: 'Con la propuesta: entender, investigar, ruta, precios, dias, revisar. Al crear el viaje: crear, plan, comer, trayectos, reservas, audioguias, repaso.' },
+      texto: { type: 'string', maxLength: 400, description: 'Una o dos frases concretas: qué has encontrado, decidido o descartado.' },
+      queda: { type: 'string', maxLength: 400, description: 'Lo que te falta por hacer, según lo ves ahora. Sin minutos.' },
+      enlace: { type: 'string', description: 'La página que acabas de leer, si viene de ahí.' },
+      place_id: { type: 'string', description: 'El sitio del que hablas, para enseñar su foto.' },
+    }, ['solicitud_id', 'fase', 'texto']),
+    run: async (a, c) => {
+      const id = str(a, 'solicitud_id'), fase = str(a, 'fase'), texto = str(a, 'texto')
+      if (!IDS_FASE.includes(fase)) err(`«${fase}» no es una fase. Usa una de: ${IDS_FASE.join(', ')}.`)
+      return await apuntar(c, id, fase, texto, a) ? { ok: true } : { ok: false, siguiente: 'No se ha podido apuntar. Sigue con el trabajo: esto solo informa.' }
+    },
+  },
+  {
     name: 'guardar_propuesta', title: 'Guardar la propuesta de un viaje', annotations: ESCRIBE,
     description: 'Guarda la propuesta de una solicitud para que el usuario elija en el panel ANTES de crear el viaje. Se puede guardar por partes: cada apartado que mandas sustituye al anterior y los días se juntan por fecha. Cada llamada comprueba el recorrido con números (tiempos, rodeos, zonas repetidas en días distintos, horarios de Google, días vacíos, cuentas) y devuelve los fallos. Con terminada: true se publica, si no queda ningún fallo grave sin corregir o explicar.',
     inputSchema: obj({
@@ -1307,7 +1338,7 @@ export const TOOLS: Tool[] = [
       dinero: { type: 'array', items: obj({ concepto: { type: 'string' }, importe: { type: 'number' }, real: { type: 'boolean', description: 'true si es un precio visto; false si es estimación.' } }, ['concepto', 'importe', 'real']) },
       preguntas: { type: 'array', maxItems: 10, items: obj({ pregunta: { type: 'string' }, opciones: { type: 'array', items: { type: 'string' }, description: 'Respuestas para tocar, si las hay.' } }, ['pregunta']) },
       dudas: { type: 'array', items: { type: 'string' }, description: 'Internas: lo que no has podido confirmar.' },
-      fuentes: { type: 'array', items: obj({ titulo: { type: 'string' }, url: { type: 'string' }, para: { type: 'string', description: 'Qué has sacado de ahí.' } }, ['titulo', 'url']) },
+      fuentes: { type: 'array', items: obj({ titulo: { type: 'string' }, url: { type: 'string' }, para: { type: 'string', description: 'Qué has sacado de ahí.' }, tipo: { type: 'string', enum: [...TIPOS_FUENTE], description: 'blog: de un viajero que ha estado; agencia: web que vende viajes; opiniones: foros, reseñas, redes.' } }, ['titulo', 'url', 'tipo']), description: 'Lo que has leído de verdad y te ha servido. Al menos tres blogs de viajeros de webs distintas. Cada vez que lo mandas sustituye a la lista anterior: mándala entera.' },
       quitar_dias: { type: 'array', items: FECHA }, empezar_de_cero: { type: 'boolean', description: 'true para no partir de lo ya guardado (otra ruta u otras fechas).' },
       marcas_revisadas: { type: 'boolean', description: 'true si el usuario te ha pedido que revises lo que ha cambiado en el panel, lo acabas de leer con ver_propuesta y esta propuesta ya lo recoge.' },
       descartar_marcas: { type: 'boolean', description: 'Solo si el usuario te pide seguir aunque ya haya empezado a marcar la versión anterior.' },
@@ -1330,7 +1361,7 @@ export const TOOLS: Tool[] = [
       const quiereTerminar = a.terminada === true
       const horarios = await horariosDe(c, p)
       situar(p, horarios)
-      p.avisos = comprobarTodo(p, contexto(s.answers), horarios)
+      p.avisos = [...comprobarTodo(p, contexto(s.answers), horarios), ...faltanBlogs(p)]
       p.motivo_avisos = typeof a.motivo_avisos === 'string' ? a.motivo_avisos.trim().slice(0, 2000) : ''
       const graves = p.avisos.filter(x => x.nivel === 'grave')
       const falta = [
@@ -1338,6 +1369,12 @@ export const TOOLS: Tool[] = [
       ].filter(Boolean)
       const publica = quiereTerminar && !falta.length && p.dias.length > 0 && (!graves.length || p.motivo_avisos.length >= 20)
       const version = await rpcSolicitud<number>(c, 'admin_proposal_save', { p_request: s.id, p_content: p, p_lista: publica })
+      const partes = [
+        entran && cuantos(entran, 'día', 'días'), a.rutas && cuantos(p.rutas.length, 'ruta', 'rutas'), a.fechas && cuantos(p.fechas.length, 'fecha', 'fechas'),
+        a.transportes && 'el transporte', a.bases && `alojamiento en ${cuantos(p.bases.length, 'sitio', 'sitios')}`,
+      ].filter(Boolean)
+      if (publica) await apuntar(c, s.id, FIN.propuesta, 'La propuesta está lista para que elijas.')
+      else if (partes.length) await apuntar(c, s.id, entran ? 'dias' : a.bases || a.transportes || a.fechas ? 'precios' : 'ruta', `Ha guardado en el borrador: ${partes.join(', ')}.`)
       return {
         version, publicada: publica, dias_guardados: p.dias.map(d => d.fecha),
         ...(entran < pedidos && { ojo: `${pedidos - entran} días no se han guardado: revisa que la fecha vaya como YYYY-MM-DD.` }),
@@ -1394,6 +1431,8 @@ export const TOOLS: Tool[] = [
       }
       if (lista && !trip && !s.trip_id) err('Antes hay que enlazar el viaje: pasa también trip_id.')
       await rpcSolicitud(c, 'admin_request_update', { p_id: s.id, ...(trip && { p_trip: trip }), ...(lista && { p_status: 'en_revision' }) })
+      if (lista) await apuntar(c, s.id, FIN.viaje, 'El viaje está listo para que lo reviséis.')
+      else await apuntar(c, s.id, 'crear', 'Ha creado el viaje y lo ha enlazado con la solicitud.')
       return {
         ok: true, solicitud_id: s.id, trip_id: trip ?? s.trip_id, estado: ESTADO_SOL[lista ? 'en_revision' : s.status],
         ...(lista && { siguiente: 'El usuario lo revisa y, desde el panel, invita al cliente.' }),

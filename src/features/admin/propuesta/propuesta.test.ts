@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cambios, juntar, limpiarPropuesta, limpiarMarcas, obligaARehacer, QUITAR, SIN_MARCAS, total } from '../../../../supabase/functions/_shared/propuesta'
-import { comprobar, comprobarTodo, mejorOrden, situar, type Contexto, type Horario } from '../../../../supabase/functions/_shared/ruta'
+import { comprobar, comprobarTodo, faltanBlogs, mejorOrden, situar, type Contexto, type Horario } from '../../../../supabase/functions/_shared/ruta'
 import { textoMarcado, textoRespuesta } from '../../../../supabase/functions/_shared/encargo'
 
 // Nueva York, con el hotel en Midtown.
@@ -71,6 +71,12 @@ describe('comprobar el recorrido', () => {
     situar(p, new Map([['p-x', { cerrado: false, periodos: [], sitio: { lat: S.dumbo[0], lng: S.dumbo[1] } }]]))
     expect(p.dias[2].bloques[1].opciones[0]).toMatchObject({ lat: S.dumbo[0], lng: S.dumbo[1] })
     expect(faltan(p)).toEqual([])
+  })
+  it('pide tres blogs de viajeros de webs distintas', () => {
+    const f = (...urls: string[]) => faltanBlogs(limpiarPropuesta({ fuentes: urls.map(url => ({ titulo: 'x', url, tipo: 'blog' })) }))
+    expect(f('https://a.com/1', 'https://b.com/1', 'https://c.com/1')).toEqual([])
+    expect(f('https://a.com/1', 'https://www.a.com/2', 'https://b.com/1')[0]).toMatchObject({ nivel: 'grave', texto: expect.stringContaining('Solo hay 2 blogs') })
+    expect(faltanBlogs(limpiarPropuesta({ fuentes: [{ titulo: 'x', url: 'https://a.com', tipo: 'agencia' }, { titulo: 'y', url: 'https://b.com' }] }))[0].texto).toContain('No hay ningún')
   })
   it('mejorOrden no mueve lo fijo', () => {
     const x = (n: string, lng: number, fijo = false) => ({ n, punto: { lat: 0, lng }, fijo })
