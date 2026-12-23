@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Check, Compass, Copy, ExternalLink, HeartPulse, Inbox, ListChecks, Mail, MailWarning, Phone, Send, Trash2, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Check, Compass, Copy, ExternalLink, HeartPulse, Inbox, ListChecks, Mail, MailWarning, MessageSquareText, Phone, Send, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Badge, Button, Card, Confirm, Empty, Field, Notice, Page, Section, Select, Textarea } from '@/design'
 import { useAdminRequest, useDeleteRequest, useProposal, useUpdateRequest } from '@/lib/queries/admin'
 import { useShareTrip } from '@/lib/queries/sharing'
@@ -11,6 +11,8 @@ import { cn, formatDate } from '@/lib/utils'
 import type { AdminRequest } from '@/types/database'
 import { bloques, cuentas, resumenGrupo, textoDestino, textoPresupuesto } from '../../../supabase/functions/_shared/tripRequest'
 import { textoParaClaude } from '../../../supabase/functions/_shared/encargo'
+import { EscribirCliente } from './EscribirCliente'
+import { correoA } from './mensajes'
 import { TablaSkeleton } from './piezas'
 import { EnlaceCliente } from './propuesta/EnlaceCliente'
 import { FotoSitio } from './propuesta/Foto'
@@ -46,7 +48,7 @@ export function AdminRequestDetailPage() {
 function Detalle({ s }: { s: AdminRequest }) {
   const cambiar = useUpdateRequest(s.id)
   const borrar = useDeleteRequest(s.id)
-  const [confirmar, setConfirmar] = useState(false)
+  const [confirmar, setConfirmar] = useState(false), [escribir, setEscribir] = useState(false)
   const [notas, setNotas] = useState(s.notas ?? '')
   const estado = ESTADOS[s.status], r = s.answers, noches = nochesDe(r)
   const activa = s.status === 'aceptada' || s.status === 'en_revision' || s.status === 'entregada'
@@ -82,9 +84,9 @@ function Detalle({ s }: { s: AdminRequest }) {
           {s.status === 'nueva' && (
             <Card className="border-2 border-primary">
               <h2 className="font-serif text-2xl font-medium">¿La preparáis?</h2>
-              <p className="mt-1.5 text-muted-foreground">Léela entera antes de decidir. El cliente no recibe ningún aviso, así que escríbele tú.</p>
+              <p className="mt-1.5 text-muted-foreground">Léela entera antes de decidir. El cliente no recibe ningún aviso: al aceptarla te preparamos un mensaje con el precio para que se lo mandes.</p>
               <div className="mt-5 flex flex-wrap gap-3">
-                <Button variant="primary" size="lg" loading={cambiar.isPending} onClick={() => cambiar.mutate({ p_status: 'aceptada' })}><Check aria-hidden="true" />Aceptar</Button>
+                <Button variant="primary" size="lg" loading={cambiar.isPending} onClick={() => cambiar.mutate({ p_status: 'aceptada' }, { onSuccess: () => setEscribir(true) })}><Check aria-hidden="true" />Aceptar</Button>
                 <Button variant="outline" size="lg" disabled={cambiar.isPending} onClick={() => cambiar.mutate({ p_status: 'descartada' })}><X aria-hidden="true" />Descartar</Button>
               </div>
             </Card>
@@ -95,7 +97,8 @@ function Detalle({ s }: { s: AdminRequest }) {
             </Notice>
           )}
           {!s.avisada_at && <Notice tone="warning" icon={MailWarning}>El correo de aviso de esta solicitud no llegó a salir.</Notice>}
-          {activa && <Preparar s={s} />}
+          {activa && <Preparar s={s} escribir={() => setEscribir(true)} />}
+          <EscribirCliente s={s} open={escribir} onOpenChange={setEscribir} />
 
           <Section title="Lo que nos ha contado">
             <div className="gap-4 md:columns-2">
@@ -121,9 +124,10 @@ function Detalle({ s }: { s: AdminRequest }) {
           <Card>
             <h2 className="title-card">{s.nombre}</h2>
             <ul className="mt-3 space-y-2 text-[0.9375rem]">
-              {s.correo && <Contacto icono={Mail} href={`mailto:${encodeURIComponent(s.correo)}?subject=${encodeURIComponent(`Tu viaje: ${textoDestino(r)}`)}`}>{s.correo}</Contacto>}
+              {s.correo && <Contacto icono={Mail} href={correoA(s.correo, `Tu viaje: ${textoDestino(r)}`)}>{s.correo}</Contacto>}
               {s.telefono && <Contacto icono={Phone} href={`tel:${s.telefono.replace(/[^\d+]/g, '')}`}>{s.telefono}</Contacto>}
             </ul>
+            {activa && s.status !== 'entregada' && <Button variant="outline" size="sm" className="mt-3" onClick={() => setEscribir(true)}><MessageSquareText aria-hidden="true" />Mensaje con el precio</Button>}
           </Card>
           <Cuentas s={s} />
           <Card className="space-y-3">
@@ -182,7 +186,7 @@ function PasoDe({ n, titulo, hecho, toca, texto, children }: { n: number; titulo
 }
 
 /** De aceptada a entregada: Claude lo prepara, se enlaza el viaje y se invita. */
-function Preparar({ s }: { s: AdminRequest }) {
+function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
   const { user } = useAuthStore()
   const { data: viajes } = useTrips()
   const cambiar = useUpdateRequest(s.id)
@@ -212,6 +216,11 @@ function Preparar({ s }: { s: AdminRequest }) {
 
   return (
     <Section title="Preparar el viaje">
+      {s.status === 'aceptada' && propuesta === null && !s.trip_id && (
+        <Notice tone="info" icon={MessageSquareText} className="mb-4" title="Antes de prepararlo, dile el precio" action={<Button variant="outline" size="sm" onClick={escribir}>Ver el mensaje</Button>}>
+          Espera a que te diga que sí para pasárselo a Claude.
+        </Notice>
+      )}
       <Card asChild>
         <ol>
           <PasoDe n={1} titulo="Pásaselo a Claude" hecho={hechos[0]} toca={toca === 0}

@@ -10,6 +10,7 @@ import { useAuthStore } from '@/store/authStore'
 import type { AdminProposal, AdminRequest } from '@/types/database'
 import { limpiarPropuesta } from '../../../../supabase/functions/_shared/propuesta'
 import { textoDestino } from '../../../../supabase/functions/_shared/tripRequest'
+import { correoA, saludo } from '../mensajes'
 import { copiarFotos } from './fotos'
 
 const cuando = (t: string) => formatDate(t, "d 'de' MMMM, HH:mm")
@@ -36,7 +37,7 @@ export function EnlaceCliente({ s, f }: { s: AdminRequest; f: AdminProposal }) {
   )
 
   const url = `${window.location.origin}/propuesta/${enlace.token}`
-  const mensaje = `Hola, ${s.nombre.split(' ')[0]}:\n\nYa tienes la propuesta de tu viaje. En este enlace puedes ver los días, los hoteles y los precios, elegir lo que más te guste y escribirnos lo que cambiarías:\n\n${url}\n\nSe guarda solo. Cuando la tengas, pulsa «Enviar mi respuesta» al final. No reservas ni pagas nada. El enlace es personal: no lo compartas con nadie que no viaje contigo.`
+  const mensaje = `${saludo(s.nombre)}\n\nYa tienes la propuesta de tu viaje. En este enlace puedes ver los días, los hoteles y los precios, elegir lo que más te guste y escribirnos lo que cambiarías:\n\n${url}\n\nSe guarda solo. Cuando la tengas, pulsa «Enviar mi respuesta» al final. No reservas ni pagas nada. El enlace es personal: no lo compartas con nadie que no viaje contigo.`
   const deAhora = enlace.proposal_id === f.id
   const copiar = (t: string, dicho: string) => navigator.clipboard.writeText(t).then(() => { toast.success(dicho) }, () => { toast.error('No se ha podido copiar') })
   const estado = enlace.enviada_at ? enlace.pasada_at ? 'Su respuesta ya está en tu selección.' : `Contestó el ${cuando(enlace.enviada_at)}.`
@@ -49,7 +50,7 @@ export function EnlaceCliente({ s, f }: { s: AdminRequest; f: AdminProposal }) {
         {deAhora && enlace.enviada_at && !enlace.pasada_at && abierta && <Button asChild variant="primary"><Link to={`/admin/solicitudes/${s.id}/propuesta?paso=aviso`}><MessageCircleReply aria-hidden="true" />Ver lo que ha elegido</Link></Button>}
         {!deAhora && abierta && <Button variant="primary" loading={accion.isPending} onClick={compartir}><Link2 aria-hidden="true" />Enseñarle la versión nueva</Button>}
         <Button variant="outline" onClick={() => copiar(mensaje, 'Mensaje copiado, con su enlace')}><Copy aria-hidden="true" />Copiar mensaje</Button>
-        {s.correo && <Button asChild variant="outline"><a href={`mailto:${encodeURIComponent(s.correo)}?subject=${encodeURIComponent(`Tu viaje: ${textoDestino(s.answers)}`)}&body=${encodeURIComponent(mensaje.replace(/\n/g, '\r\n'))}`}><Mail aria-hidden="true" />Escribirle</a></Button>}
+        {s.correo && <Button asChild variant="outline"><a href={correoA(s.correo, `Tu viaje: ${textoDestino(s.answers)}`, mensaje)}><Mail aria-hidden="true" />Escribirle</a></Button>}
       </div>
       <div className="-ml-3 flex flex-wrap">
         <Button variant="ghost" size="sm" onClick={() => copiar(url, 'Enlace copiado')}><Link2 aria-hidden="true" />Copiar solo el enlace</Button>

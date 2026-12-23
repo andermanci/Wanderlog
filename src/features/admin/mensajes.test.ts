@@ -1,0 +1,18 @@
+import { describe, expect, it } from 'vitest'
+import { limpiarRespuestas, sinContacto } from '../../../supabase/functions/_shared/tripRequest'
+import { correoA, mensajeAceptar } from './mensajes'
+
+const con = (x: object) => sinContacto(limpiarRespuestas({ destinoModo: 'sitio', destino: 'Japón', fechasModo: 'exactas', desde: '2027-04-03', hasta: '2027-04-15', adultos: 2, menores: [13], presupuestoTipo: 'total', presupuesto: 8500, dieta: 'celiaquía', consienteSalud: true, ...x }))
+
+describe('mensaje al aceptar', () => {
+  const t = mensajeAceptar({ nombre: ' Ana  Ruiz', answers: con({}) }, 455)
+  it('lleva lo entendido y el precio', () => {
+    expect(t.startsWith('Hola, Ana:\n')).toBe(true)
+    for (const x of ['Destino: Japón', '2 adultos y 1 menor', '455']) expect(t).toContain(x)
+  })
+  it('ni datos de salud, ni plazos, ni Claude', () => { expect(t).not.toMatch(/celia|Claude|en \d+ (días|horas)|semana/i) })
+  it('el correo conserva saltos y signos', () => {
+    const u = new URL(correoA('a+b@example.com', 'Tu viaje: A & B', 'uno\ndos & tres'))
+    expect([decodeURIComponent(u.pathname), u.searchParams.get('subject'), u.searchParams.get('body')]).toEqual(['a+b@example.com', 'Tu viaje: A & B', 'uno\r\ndos & tres'])
+  })
+})
