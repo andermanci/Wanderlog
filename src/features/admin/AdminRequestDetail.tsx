@@ -9,8 +9,8 @@ import { useTrips } from '@/lib/queries/trips'
 import { useAuthStore } from '@/store/authStore'
 import { formatDate } from '@/lib/utils'
 import type { AdminRequest } from '@/types/database'
-import { bloques, textoDestino, textoFechas, textoParaClaude } from '../../../supabase/functions/_shared/tripRequest'
-import { TablaSkeleton } from './piezas'
+import { bloques, cuentas, textoDestino, textoFechas, textoParaClaude } from '../../../supabase/functions/_shared/tripRequest'
+import { Dato, Datos, TablaSkeleton } from './piezas'
 import { ESTADOS } from './solicitudes'
 
 const VOLVER = { to: '/admin/solicitudes', label: 'Solicitudes' }
@@ -75,6 +75,8 @@ function Detalle({ s }: { s: AdminRequest }) {
           )}
         </div>
 
+        <Cuentas s={s} />
+
         {activa && <Preparar s={s} />}
 
         <Section title="Contacto">
@@ -129,6 +131,19 @@ function Detalle({ s }: { s: AdminRequest }) {
         </div>
       </Stack>
     </Page>
+  )
+}
+
+/** Lo que se cobraría con la tarifa y lo que le queda para viajar. */
+function Cuentas({ s }: { s: AdminRequest }) {
+  const c = cuentas(s.answers)
+  const euros = (n: number) => `${n.toLocaleString('es-ES', { useGrouping: 'always' })} €`
+  return (
+    <Datos>
+      <Dato valor={euros(c.tarifa)} etiqueta="Tu tarifa" sub={`${c.dias} días, ${c.personas} persona${c.personas === 1 ? '' : 's'}`} />
+      <Dato valor={c.total === null ? 'Sin decidir' : euros(c.total)} etiqueta="Su presupuesto total" />
+      {c.paraViaje !== null && <Dato valor={euros(c.paraViaje)} etiqueta="Le queda para el viaje" sub="es el tope que se le da a Claude" />}
+    </Datos>
   )
 }
 

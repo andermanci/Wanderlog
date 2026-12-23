@@ -8,7 +8,8 @@ import { Skeleton, Toaster } from '@/design'
 import { ErrorBoundary } from '@/shell/ErrorBoundary'
 import { flushOutbox } from '@/lib/offline'
 import { Analytics } from '@/shell/Analytics'
-import { RouteMemory, StartRoute } from '@/shell/RouteMemory'
+import { RouteMemory } from '@/shell/RouteMemory'
+import { Entrada } from '@/shell/Entrada'
 
 import { useAuthListener } from '@/hooks/useAuth'
 import { AdminRoute, ProtectedRoute } from '@/shell/guards'
@@ -168,6 +169,9 @@ export default function App() {
         <Suspense fallback={<PageFallback />}>
         <Routes>
           {/* Públicas */}
+          {/* `/` es donde aterriza el arranque en frío de la PWA: con sesión, al
+              dashboard o a donde te quedaste; sin ella, la portada pública. */}
+          <Route path="/" element={<Entrada />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/auth/callback" element={<AuthCallback />} />
           {/* Invitación a un viaje: pública a propósito, para que quien
@@ -204,9 +208,6 @@ export default function App() {
             </Route>
 
             <Route element={<AppShell />}>
-              {/* `/` es donde aterriza el arranque en frío de la PWA: ahí se
-                  decide si toca el dashboard o la pantalla donde te quedaste. */}
-              <Route index element={<StartRoute />} />
               <Route path="/dashboard" element={<TripsHome />} />
               {/* Destino del «Compartir» de TikTok/Instagram y del pegar-enlace. */}
               <Route path="/import/shared" element={<ImportSharedPage />} />

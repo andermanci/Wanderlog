@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Clock, Send } from 'lucide-react'
 import { Button, IconButton, Notice } from '@/design'
@@ -10,6 +10,7 @@ import {
 } from '../../../supabase/functions/_shared/tripRequest'
 import { borrarBorrador, guardarBorrador, leerBorrador } from './borrador'
 import { destinoPorNombre } from './destinos'
+import { SinEscena } from './escena/SinEscena'
 import { estacionDe, type Encuadre, type EstadoEscena } from './escena/tipos'
 import { PantallaPaso } from './pasos'
 import { TITULOS } from './titulos'
@@ -26,14 +27,6 @@ const ENCUADRE: Partial<Record<Momento, Encuadre>> = {
 }
 const EN_GLOBO: Momento[] = ['portada', 'destino', 'salida']
 const ANCHO_PANEL = 512
-
-/** Si la escena falla (sin WebGL, sin memoria), se queda la foto y el formulario sigue. */
-class SinEscena extends Component<{ children: ReactNode; alFallar: () => void }, { roto: boolean }> {
-  state = { roto: false }
-  static getDerivedStateFromError() { return { roto: true } }
-  componentDidCatch() { this.props.alFallar() }
-  render() { return this.state.roto ? null : this.props.children }
-}
 
 function hoyLocal(): string {
   const d = new Date()

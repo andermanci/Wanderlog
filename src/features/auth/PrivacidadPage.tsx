@@ -62,7 +62,9 @@ export function PrivacidadPage() {
               Si aceptamos tu solicitud, preparamos el viaje con ayuda de Claude, la
               inteligencia artificial de Anthropic. Recibe tus respuestas, incluidas las de
               salud si las has dado, pero <strong>no tu nombre, tu correo ni tu teléfono</strong>{' '}
-              (salvo que los escribas tú en un texto libre).
+              (salvo que los escribas tú en un texto libre). Para comparar vuelos y alojamiento,
+              buscadores como Booking.com, Kiwi.com o Expedia reciben el destino, las fechas,
+              cuántos sois y las edades de los menores.
             </p>
             <p>
               Mientras rellenas el formulario, el borrador se queda en tu dispositivo. En el

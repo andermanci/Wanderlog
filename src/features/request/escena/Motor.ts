@@ -34,6 +34,7 @@ export class Motor {
   private lentos = 0
   private medidos = 0
   private vivo = true
+  private fuera = false
   private soltarEventos: () => void
   private o: Opciones
 
@@ -112,13 +113,20 @@ export class Motor {
     this.pedir()
   }
 
+  /** Fuera de la pantalla no se pinta: la batería es del que mira. */
+  pausar(fuera: boolean) {
+    this.fuera = fuera
+    this.antes = 0
+    this.pedir()
+  }
+
   private pedir() {
-    if (this.vivo && !this.cuadro) this.cuadro = requestAnimationFrame(this.pintar)
+    if (this.vivo && !this.fuera && !this.cuadro) this.cuadro = requestAnimationFrame(this.pintar)
   }
 
   private pintar = (ahora: number) => {
     this.cuadro = 0
-    if (!this.vivo || !this.estado || document.hidden) return
+    if (!this.vivo || this.fuera || !this.estado || document.hidden) return
     const real = this.antes ? (ahora - this.antes) / 1000 : 1 / 60
     this.antes = ahora
     const dt = Math.min(0.05, real)

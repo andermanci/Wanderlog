@@ -42,7 +42,7 @@ describe('normalizarRuta', () => {
 describe('seccionDe', () => {
   it('mapea las pantallas de Wanderlog', () => {
     expect(seccionDe('/dashboard')).toBe('dashboard')
-    expect(seccionDe('/')).toBe('dashboard')
+    expect(seccionDe('/')).toBe('portada')
     expect(seccionDe('/login')).toBe('acceso')
     expect(seccionDe('/auth/callback')).toBe('acceso')
     expect(seccionDe('/invite/:id')).toBe('invitacion')

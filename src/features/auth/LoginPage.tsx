@@ -42,6 +42,13 @@ export function LoginPage() {
         pie="Sin contraseñas. Si aún no tienes cuenta, se crea al entrar."
       />
 
+      <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
+        ¿Prefieres que te lo preparemos nosotros?{' '}
+        <Link to="/solicitar" className="font-medium text-accent-foreground underline-offset-4 hover:underline">
+          Pide tu viaje a medida
+        </Link>
+      </p>
+
       <p className="mt-8 border-t border-border pt-5 text-sm leading-relaxed text-muted-foreground">
         Tus viajes son privados: solo los ves tú y quien tú invites.{' '}
         <Link to="/privacidad" className="font-medium text-accent-foreground underline-offset-4 hover:underline">

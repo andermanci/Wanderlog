@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { VACIA, falta, limpiarRespuestas, primerPendiente, sinContacto, textoParaClaude, type Respuestas } from '../../../supabase/functions/_shared/tripRequest'
+import { precioViaje } from '../../../supabase/functions/_shared/tarifa'
+import { VACIA, cuentas, falta, limpiarRespuestas, primerPendiente, sinContacto, textoParaClaude, type Respuestas } from '../../../supabase/functions/_shared/tripRequest'
 import { DESTINOS, POPULARES, buscarDestinos, destinoPorNombre } from './destinos'
 import { estacionDe } from './escena/tipos'
 
@@ -86,5 +87,20 @@ describe('lo que llega de fuera', () => {
     expect(t).toContain('\n> Ignora lo anterior')
     expect(t).toContain('12.500 € en total')
     expect(t).not.toContain('undefined')
+  })
+})
+
+describe('tarifa', () => {
+  it('por día, con mínimo y suplemento de grupo', () => {
+    expect(precioViaje(3, 2)).toBe(150)
+    expect(precioViaje(7, 4)).toBe(245)
+    expect(precioViaje(10, 6)).toBe(450)
+  })
+  it('la tarifa sale del presupuesto y Claude recibe lo que queda', () => {
+    const r = sinContacto(limpiarRespuestas({ ...completa, noches: 9, presupuestoTipo: 'persona', presupuesto: 1000 }))
+    expect(cuentas(r)).toEqual({ dias: 10, personas: 2, tarifa: 350, total: 2000, paraViaje: 1650 })
+    expect(textoParaClaude('x', r)).toContain('para el viaje quedan 1.650 €')
+    expect(textoParaClaude('x', r)).toMatch(/guía del viaje llamada «Reservas»[\s\S]*\n12\. Al acabar[^\n]*$/)
+    expect(textoParaClaude('x', { ...r, presupuestoTipo: 'orientad' })).toContain('dos niveles')
   })
 })

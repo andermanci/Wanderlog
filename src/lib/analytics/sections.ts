@@ -70,7 +70,9 @@ const SECCION_VIAJE: Record<string, string> = {
  * depender de que caduquen los bundles que ya se sirvieron.
  */
 export function seccionDe(path: string): string {
-  if (path === '/' || path === '/dashboard') return 'dashboard'
+  // Quien ya tiene sesión pasa por `/` sin verla: lo que se cuenta es la portada.
+  if (path === '/') return 'portada'
+  if (path === '/dashboard') return 'dashboard'
   if (path.startsWith('/login') || path.startsWith('/auth')) return 'acceso'
   if (path.startsWith('/invite')) return 'invitacion'
   if (path.startsWith('/solicitar')) return 'solicitud'

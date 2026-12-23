@@ -47,7 +47,9 @@ export default function Escena({ estado, etiqueta, tapado, bajo, alFallar }: Pro
     m.poner(inicial.current.estado)
     const ro = new ResizeObserver(medir)
     ro.observe(c)
-    return () => { ro.disconnect(); m.destruir(); motor.current = null }
+    const io = new IntersectionObserver(([e]) => m.pausar(!e.isIntersecting))
+    io.observe(c)
+    return () => { ro.disconnect(); io.disconnect(); m.destruir(); motor.current = null }
   }, [])
 
   useEffect(() => { motor.current?.poner(estado) }, [estado])

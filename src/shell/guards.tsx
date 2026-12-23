@@ -3,7 +3,7 @@ import { Spinner } from '@/design'
 import { useAuthStore } from '@/store/authStore'
 import { useIsAdmin } from '@/lib/queries/admin'
 
-function Arranque() {
+export function Arranque() {
   return (
     <div className="grid min-h-dvh place-items-center bg-background">
       <div className="flex flex-col items-center gap-4">
