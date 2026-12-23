@@ -18,6 +18,7 @@ export function LoginPage() {
 
   return (
     <PantallaAcceso
+      conPortada
       titular={
         <p className="max-w-md font-serif text-3xl font-medium leading-[1.08] tracking-tight md:text-5xl">
           Tus viajes, bien planeados y siempre a mano.

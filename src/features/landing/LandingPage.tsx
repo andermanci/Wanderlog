@@ -14,6 +14,8 @@ import { TARIFA, precioViaje } from '../../../supabase/functions/_shared/tarifa'
 import globoFijo from '@/assets/portada/portada-globo.webp'
 import islaDia from '@/assets/portada/portada-isla-dia.webp'
 import islaNoche from '@/assets/portada/portada-isla-noche.webp'
+import viajeJapon from '@/assets/portada/portada-viaje-japon.webp'
+import viajeItalia from '@/assets/portada/portada-viaje-italia.webp'
 import mercado from '@/assets/portada/portada-mercado.webp'
 import appReservas from '@/assets/portada/portada-app-reservas.webp'
 import appDia from '@/assets/portada/portada-app-dia.webp'
@@ -191,13 +193,14 @@ export function LandingPage() {
         <div className="relative z-10 bg-background">
           <EnElMovil />
           <Audioguia />
+          <Viajes />
           <Precio />
           <Preguntas />
           <section className="overflow-hidden bg-linear-to-b from-[#1b1c46] to-[#7a4660] text-white">
             <div className="mx-auto grid max-w-6xl items-center px-5 pt-20 md:px-10 lg:grid-cols-[2fr_3fr] lg:py-16">
               <div className="relative z-10">
                 <h2 className="font-serif text-5xl font-medium leading-[1.02] tracking-tight md:text-6xl">¿A dónde te llevamos?</h2>
-                <p className="mt-4 max-w-sm text-lg leading-relaxed text-white/85">Cuéntanoslo en cuatro minutos. Te decimos precio y plazo antes de empezar.</p>
+                <p className="mt-4 max-w-sm text-lg leading-relaxed text-white/85">Cuéntanoslo en cuatro minutos. Te confirmamos el precio antes de empezar.</p>
                 <Pedir className="mt-7" />
               </div>
               <img src={islaNoche} alt="" loading="lazy" width={1300} height={850} className="-mx-[12%] w-[124%] max-w-none lg:mx-0 lg:w-[118%]" />
@@ -266,6 +269,34 @@ function EnElMovil() {
   )
 }
 
+// Viajes reales, contados con lo que hay en su plan: días y ciudades, en orden.
+const VIAJES = [
+  { nombre: 'Japón', dias: 20, img: viajeJapon, fondo: 'from-[#f3b98a] to-[#fde8e4]', ruta: ['Tokio', 'Hakone', 'Takayama', 'Shirakawa-go', 'Kanazawa', 'Kioto', 'Nara', 'Hiroshima', 'Miyajima', 'Osaka', 'Kobe'] },
+  { nombre: 'Italia', dias: 16, img: viajeItalia, fondo: 'from-[#8cc7e8] to-[#fff0d2]', ruta: ['Niza', 'Mónaco', 'Lago de Como', 'Verona', 'Venecia', 'Bolonia', 'Florencia', 'Roma', 'Pisa', 'Cinque Terre'] },
+]
+
+function Viajes() {
+  return (
+    <section className="mx-auto max-w-6xl px-5 py-16 md:px-10 md:py-24">
+      <h2 className="title-hero">Viajes que ya hemos preparado</h2>
+      <p className="mt-4 max-w-lg text-lg leading-relaxed text-muted-foreground">Dos de los nuestros, etapa a etapa. El tuyo saldrá de lo que nos cuentes.</p>
+      <div className="mt-9 grid gap-5 md:grid-cols-2 md:gap-6">
+        {VIAJES.map(v => (
+          <article key={v.nombre} className={cn('flex flex-col overflow-hidden rounded-3xl bg-linear-to-b text-[#2b1c14]', v.fondo)}>
+            <img src={v.img} alt="" loading="lazy" width={860} height={670} className="mx-auto w-full max-w-md px-4 pt-2" />
+            <div className="px-6 pb-7 md:px-8 md:pb-9">
+              <h3 className="font-serif text-4xl font-medium tracking-tight">{v.nombre}<span className="ml-3 font-sans text-base font-medium tracking-normal">{v.dias} días</span></h3>
+              <ol aria-label={`Etapas del viaje a ${v.nombre}`} className="mt-3 flex flex-wrap gap-y-1 leading-relaxed">
+                {v.ruta.map((c, i) => <li key={c}>{c}{i < v.ruta.length - 1 && <span aria-hidden="true" className="mx-2 text-[#b8431c]">→</span>}</li>)}
+              </ol>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 const FIGURAS = [fig1, fig2, fig5, fig6, fig3, fig4]
 
 function Precio() {
@@ -280,7 +311,7 @@ function Precio() {
             {euros(TARIFA.porDia)} por día de viaje, para todo el grupo, con un mínimo de {euros(TARIFA.minimo)}. A partir de {TARIFA.personas + 1} personas, {euros(TARIFA.personaExtra)} más al día por cada una.
           </p>
           <ul className="mt-7 space-y-3 leading-relaxed">
-            <li className="flex gap-3"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />Primero te confirmamos precio y plazo. Solo empezamos si te encaja.</li>
+            <li className="flex gap-3"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />Primero te confirmamos el precio. Solo empezamos si te encaja.</li>
             <li className="flex gap-3"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />Incluye las audioguías de las visitas principales.</li>
             <li className="flex gap-3"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />Lo tenemos en cuenta dentro del presupuesto que nos digas.</li>
             <li className="flex gap-3"><X aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted-foreground" />No incluye los vuelos, el alojamiento ni las entradas: los pagas tú a cada empresa.</li>

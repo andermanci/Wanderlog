@@ -15,9 +15,10 @@ export function Arranque() {
 }
 
 export function ProtectedRoute() {
-  const { session, loading } = useAuthStore()
+  const { session, loading, salida } = useAuthStore()
   if (loading) return <Arranque />
-  if (!session) return <Navigate to="/login" replace />
+  // Quien cierra sesión a propósito vuelve a la portada; quien llega sin sesión, a entrar.
+  if (!session) return <Navigate to={salida ? '/' : '/login'} replace />
   return <Outlet />
 }
 

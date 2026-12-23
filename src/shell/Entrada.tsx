@@ -1,5 +1,5 @@
 import { lazy } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
 import { Arranque } from './guards'
 import { StartRoute } from './RouteMemory'
@@ -13,11 +13,13 @@ const instalada = () => window.matchMedia('(display-mode: standalone)').matches
  * La dirección `/`. Con sesión, a tus viajes, como siempre. Sin ella, la
  * portada pública; salvo en la app instalada o sin conexión, donde lo único
  * útil es poder entrar (y la portada no está guardada en el dispositivo).
+ * Desde el acceso se puede pedir a propósito (`state.portada`), también instalada.
  */
 export function Entrada() {
   const { session, loading } = useAuthStore()
+  const pedida = !!(useLocation().state as { portada?: boolean } | null)?.portada
   if (loading) return <Arranque />
   if (session) return <StartRoute />
-  if (instalada() || !navigator.onLine) return <Navigate to="/login" replace />
+  if ((instalada() && !pedida) || !navigator.onLine) return <Navigate to="/login" replace />
   return <LandingPage />
 }

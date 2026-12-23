@@ -297,12 +297,13 @@ export function useEmailLink(onBeforeSend?: () => void) {
 }
 
 export function useSignOut() {
-  const { setSession, setProfile } = useAuthStore()
+  const { setSession, setProfile, marcarSalida } = useAuthStore()
   const qc = useQueryClient()
   const navigate = useNavigate()
 
   return async function signOut() {
     supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+    marcarSalida()
     setSession(null)
     setProfile(null)
     qc.clear()
@@ -311,6 +312,6 @@ export function useSignOut() {
     clearDocCache().catch(() => {})
     clearAudioCache().catch(() => {})
     clearPhotoCache().catch(() => {})
-    navigate('/login')
+    navigate('/')
   }
 }

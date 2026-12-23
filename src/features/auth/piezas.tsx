@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { ArrowLeft, LogIn, Mail, MailCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button, Field, Input } from '@/design'
@@ -24,6 +25,8 @@ interface PantallaAccesoProps {
   titular?: ReactNode
   /** La foto ocupa algo más en el móvil (cuando el titular trae varias líneas). */
   alta?: boolean
+  /** La marca lleva a la portada pública. */
+  conPortada?: boolean
   children: ReactNode
 }
 
@@ -32,7 +35,7 @@ interface PantallaAccesoProps {
  * Escritorio: dos mitades, la foto a la izquierda y el acceso a la derecha.
  * Móvil: la foto arriba y el acceso en una hoja redondeada que monta sobre ella.
  */
-export function PantallaAcceso({ foto = FALLBACK_COVERS[0], titular, alta, children }: PantallaAccesoProps) {
+export function PantallaAcceso({ foto = FALLBACK_COVERS[0], titular, alta, conPortada, children }: PantallaAccesoProps) {
   return (
     <div className="min-h-dvh bg-background md:grid md:grid-cols-2">
       <div className={cn(
@@ -43,7 +46,12 @@ export function PantallaAcceso({ foto = FALLBACK_COVERS[0], titular, alta, child
         <div className="photo-scrim absolute inset-0" />
         <div className="absolute inset-0 pt-safe">
           <div className="flex h-full flex-col justify-between px-5 pb-12 pt-5 md:p-10 lg:p-14">
-            <p><Marca lisa className="text-2xl md:text-3xl" /></p>
+            {conPortada ? (
+              <p className="-my-2 flex items-center justify-between gap-4">
+                <Link to="/" state={{ portada: true }} aria-label="Ir a la portada" className="inline-flex h-11 items-center"><Marca lisa className="text-2xl md:text-3xl" /></Link>
+                <Link to="/" state={{ portada: true }} className="inline-flex h-11 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"><ArrowLeft className="size-4" aria-hidden="true" />Portada</Link>
+              </p>
+            ) : <p><Marca lisa className="text-2xl md:text-3xl" /></p>}
             {titular && <div className="min-w-0 animate-rise">{titular}</div>}
           </div>
         </div>
