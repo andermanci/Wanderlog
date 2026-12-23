@@ -224,7 +224,8 @@ export function RequestPage() {
               )}
             </div>
           </div>
-          <footer className="bar-glass sticky bottom-0 border-t lg:rounded-b-3xl border-border px-5 pt-3.5 lg:px-8">
+          {/* En el móvil el botón va al final y no fijo: siempre a la vista, se pulsaba sin ver que había más preguntas debajo. */}
+          <footer className={cn('px-5 lg:px-8', ancha && 'bar-glass sticky bottom-0 rounded-b-3xl border-t border-border pt-3.5')}>
             <p role="alert" className={cn('text-sm font-medium text-destructive', error && 'mb-2.5')}>{error}</p>
             <Button type="submit" variant="primary" size="lg" block loading={enviando} className="mb-3.5">
               {momento === 'contacto' ? <>Enviar solicitud{!enviando && <Send aria-hidden="true" />}</> : <>Seguir<ArrowRight aria-hidden="true" /></>}
