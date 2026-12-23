@@ -348,7 +348,7 @@ export function DestinationView({
                   </header>
                   <div className="mt-4 max-w-prose">
                     {s.body?.trim() ? (
-                      <Markdown content={s.body} />
+                      <Markdown content={s.body} casillasEn={`wanderlog-casillas-${guide.id}-${s.id}`} />
                     ) : (
                       <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">
                         Sin información todavía.{canEdit ? ' Abre el menú «⋯» y elige «Editar» para escribirla.' : ''}

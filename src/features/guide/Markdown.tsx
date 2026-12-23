@@ -1,26 +1,32 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { rehypeCasillas } from './casillas'
+import { Casilla, CasillasProvider, ListaCasillas } from './ListaCasillas'
 
 // Markdown con la tipografía del sistema de diseño (sin plugin de typography):
 // cada elemento se mapea a clases con tokens. Lo usa la guía del destino, cuyo
 // texto se importa de Wikivoyage/Wikipedia y se edita en Markdown.
-export function Markdown({ content }: { content: string }) {
+// `casillasEn` es la clave con la que se recuerda lo marcado en las listas `- [ ]`.
+export function Markdown({ content, casillasEn }: { content: string; casillasEn: string }) {
   return (
     <div className="text-base leading-relaxed text-foreground/90">
+      <CasillasProvider key={casillasEn} donde={casillasEn}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeCasillas]}
         components={{
           h1: ({ children }) => <h4 className="mt-6 mb-1.5 font-serif text-xl font-medium tracking-tight text-foreground first:mt-0">{children}</h4>,
           h2: ({ children }) => <h4 className="mt-6 mb-1.5 font-serif text-xl font-medium tracking-tight text-foreground first:mt-0">{children}</h4>,
           h3: ({ children }) => <h5 className="mt-5 mb-1 text-base font-semibold text-foreground first:mt-0">{children}</h5>,
           h4: ({ children }) => <h5 className="mt-5 mb-1 text-base font-semibold text-foreground first:mt-0">{children}</h5>,
           p: ({ children }) => <p className="my-3 first:mt-0 last:mb-0">{children}</p>,
-          // Las listas de casillas («Reservas») van sin viñeta: con la casilla basta.
-          ul: ({ children, className }) => className?.includes('contains-task-list')
-            ? <ul className="my-3 space-y-4">{children}</ul>
+          ul: ({ children, className, node }) => node && className?.includes('contains-task-list')
+            ? <ListaCasillas node={node}>{children}</ListaCasillas>
             : <ul className="my-3 list-disc space-y-1.5 pl-5 marker:text-primary">{children}</ul>,
           ol: ({ children }) => <ol className="my-3 list-decimal space-y-1.5 pl-5 marker:text-primary">{children}</ol>,
-          li: ({ children }) => <li className="pl-0.5">{children}</li>,
+          li: ({ children, node }) => node?.properties.dataClave !== undefined
+            ? <Casilla node={node}>{children}</Casilla>
+            : <li className="pl-0.5">{children}</li>,
           a: ({ children, href }) => (
             <a href={href} target="_blank" rel="noreferrer" className="text-accent-foreground underline underline-offset-2 hover:opacity-80">{children}</a>
           ),
@@ -40,6 +46,7 @@ export function Markdown({ content }: { content: string }) {
       >
         {content}
       </ReactMarkdown>
+      </CasillasProvider>
     </div>
   )
 }

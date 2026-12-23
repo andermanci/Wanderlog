@@ -40,6 +40,8 @@ export function BookingTicket({
   const navigate = useNavigate()
   const done = !!b.booked_at
   const cuando = fechas(b)
+  // «SINAC (web oficial)»: el nombre en el botón y la aclaración debajo.
+  const [, web, aclaracion] = /^(.+?)\s*\(([^()]+)\)$/.exec(b.provider ?? '') ?? [null, b.provider, null]
   const p = plazo(b.book_by, hoy)
   const menu = (canEdit || done) && (
     <Menu
@@ -111,12 +113,14 @@ export function BookingTicket({
         </p>
         {abierta && <p role="status" className="text-sm font-medium">¿Ha ido bien? Márcala y pasamos a la siguiente.</p>}
         {b.link && (
-          <Button variant={abierta ? 'outline' : siguiente ? 'primary' : 'secondary'} block asChild>
+          <Button variant={abierta ? 'outline' : siguiente ? 'primary' : 'secondary'} block asChild className="h-auto min-h-11 whitespace-normal px-4 py-2 text-center leading-tight">
             <a href={b.link} target="_blank" rel="noopener noreferrer" onClick={onAbrir}>
-              {abierta ? 'Volver a abrir' : b.provider ? `Reservar en ${b.provider}` : 'Reservar'} <ExternalLink aria-hidden="true" />
+              {/* El nombre de la web puede ser largo: pasa a dos líneas en vez de salirse. */}
+              <span className="min-w-0 text-balance wrap-anywhere">{abierta ? 'Volver a abrir' : web ? `Reservar en ${web}` : 'Reservar'}</span> <ExternalLink aria-hidden="true" />
             </a>
           </Button>
         )}
+        {b.link && aclaracion && <p className="-mt-1.5 text-center text-xs text-muted-foreground first-letter:uppercase">{aclaracion}</p>}
         <Button variant={abierta || (!b.link && siguiente) ? 'primary' : 'ghost'} block onClick={() => onDone(true)}>
           <Check aria-hidden="true" /> Ya está reservada
         </Button>
