@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, ChevronDown, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, CircleUserRound, X } from 'lucide-react'
 import { Button } from '@/design'
 import { MARCA } from '@/lib/marca'
 import { cn } from '@/lib/utils'
@@ -127,14 +127,20 @@ export function LandingPage() {
         'fixed inset-x-0 top-0 z-30 pt-safe transition-colors duration-500',
         abajo ? 'border-b border-border bg-background text-foreground' : tramo === 0 ? 'text-white' : 'text-[#2b1c14]',
       )}>
-        <div className={cn('flex items-center justify-between gap-3 px-5 transition-[padding] duration-500 md:px-10', abajo ? 'py-2' : 'py-3 md:py-5')}>
-          <a href="#inicio" className="inline-flex h-11 items-center font-serif text-2xl font-medium tracking-tight md:text-3xl">{MARCA}</a>
+        <div className={cn('flex items-center justify-between gap-2 px-4 transition-[padding] sm:px-5 duration-500 md:px-10', abajo ? 'py-2' : 'py-3 md:py-5')}>
+          <a href="#inicio" className="inline-flex h-11 items-center font-serif text-xl font-medium tracking-tight sm:text-2xl md:text-3xl">{MARCA}</a>
           <nav aria-label="Principal" className="flex items-center gap-1 text-sm font-medium">
             <a href="#audioguias" className="hidden h-11 items-center px-3 underline-offset-4 hover:underline md:inline-flex">Audioguías</a>
             <a href="#precio" className="hidden h-11 items-center px-3 underline-offset-4 hover:underline sm:inline-flex">Precio</a>
             <a href="#preguntas" className="hidden h-11 items-center px-3 underline-offset-4 hover:underline sm:inline-flex">Preguntas</a>
-            <Link to="/login" className="inline-flex h-11 items-center px-3 underline-offset-4 hover:underline">Entrar</Link>
-            {tramo > 0 && <Button asChild variant="primary" className="ml-1 h-11 animate-rise px-4 md:px-5"><Link to="/solicitar">Pedir mi viaje</Link></Button>}
+            <Link to="/login" className="ml-1 inline-flex h-11 items-center gap-2 rounded-full border border-current px-3.5 transition-colors hover:bg-current/10 md:px-5">
+              <CircleUserRound className="size-4.5" aria-hidden="true" />Entrar
+            </Link>
+            {tramo > 0 && (
+              <Button asChild variant="primary" className="ml-1 h-11 animate-rise px-3.5 md:px-5">
+                <Link to="/solicitar" aria-label="Pedir mi viaje"><span>Pedir <span className="max-sm:hidden">mi </span>viaje</span></Link>
+              </Button>
+            )}
           </nav>
         </div>
       </header>
