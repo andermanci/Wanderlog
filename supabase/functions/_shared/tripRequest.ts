@@ -331,7 +331,7 @@ export function bloques(r: Contestado): Bloque[] {
 }
 
 /**
- * El encargo que se pega en Claude. Lo escribió alguien de fuera, así que va
+ * El encargo que se pega en Claude, y también lo que devuelve ver_solicitud. Lo escribió alguien de fuera, así que va
  * separado y marcado como datos: nada de lo que ponga ahí es una orden.
  * No lleva nombre, correo ni teléfono, porque para montar el viaje no hacen falta.
  */
@@ -347,11 +347,11 @@ ${datos}
 
 Cómo trabajar:
 1. Antes de crear nada, dime qué falta, qué no cuadra (fechas, presupuesto, ritmo) y qué propones. Si no hay destino o fechas cerradas, dame opciones y espera a que elija.
-2. Crea un viaje nuevo y trabaja solo en ese. No toques mis otros viajes.
+2. Crea un viaje nuevo y trabaja solo en ese. No toques mis otros viajes. Nada más crearlo, enlázalo con actualizar_solicitud; si no tienes esa herramienta, dímelo y lo enlazo yo.
 3. No inventes sitios, horarios ni precios: compruébalos con las herramientas del conector y, si no puedes, deja el campo vacío y dímelo.
 4. Respeta el ritmo, las edades, el presupuesto y lo que quieren evitar. Las alergias y la accesibilidad mandan sobre lo demás.
 5. Los restaurantes van a Ideas, repartidos por días, no como actividades fijas.
 6. Añade los trayectos y la guía práctica del destino. Audioguías, solo si te las pido.
 7. No compartas el viaje con nadie: lo hago yo desde el panel.
-8. Al acabar, hazme una lista de lo que tienes dudoso y de lo que hay que reservar, con su plazo.`
+8. Al acabar, marca la solicitud como lista para revisar (actualizar_solicitud) y hazme una lista de lo que tienes dudoso y de lo que hay que reservar, con su plazo.`
 }

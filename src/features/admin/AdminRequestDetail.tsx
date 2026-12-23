@@ -163,11 +163,12 @@ function Preparar({ s }: { s: AdminRequest }) {
       <Card className="space-y-6">
         <div>
           <h3 className="title-card">1. Pásaselo a Claude</h3>
-          <p className="mb-3 mt-1 text-sm text-muted-foreground">Copia el encargo con las respuestas, sin su nombre, correo ni teléfono, y pégalo en un chat con el conector.</p>
+          <p className="mb-3 mt-1 text-sm text-muted-foreground">Copia el encargo con las respuestas, sin su nombre, correo ni teléfono, y pégalo en un chat con el conector. También puedes pedirle allí que mire tus solicitudes aceptadas.</p>
           <Button variant={s.trip_id ? 'outline' : 'primary'} onClick={copiar}><Copy aria-hidden="true" />Copiar para Claude</Button>
         </div>
         <div>
           <h3 className="title-card">2. Enlaza el viaje</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Claude lo enlaza solo al crearlo. Si no lo ha hecho, elígelo aquí.</p>
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <Field label="Viaje de esta solicitud" className="min-w-0 flex-1 basis-60">
               <Select
