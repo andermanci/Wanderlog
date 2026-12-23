@@ -6,8 +6,9 @@ import { useAuthStore } from '@/store/authStore'
 import type {
   AdminItineraryRow, AdminMetrics, AdminTripOverview, AdminTripRow,
   AdminUserRow, AdminUserTripRow, AdminEvents, DeleteUserPreviewRow,
-  AdminRequest, AdminRequestRow, RequestStatus,
+  AdminProposal, AdminRequest, AdminRequestRow, RequestStatus,
 } from '@/types/database'
+import type { Accion, Marcas } from '../../../supabase/functions/_shared/propuesta'
 import type { Resumen } from '@/lib/analytics/aggregate'
 
 // Todas las claves cuelgan de 'admin' y eso NO es cosmético: el persister de
@@ -31,6 +32,7 @@ export const adminKeys = {
   solicitudes: (estado: string, page: number) => [...adminKeys.all, 'solicitudes', estado, page] as const,
   solicitudesNuevas: () => [...adminKeys.all, 'solicitudesNuevas'] as const,
   solicitud: (id: string) => [...adminKeys.all, 'solicitud', id] as const,
+  propuesta: (id: string) => [...adminKeys.all, 'propuesta', id] as const,
   previoBorrado: (userId: string) => [...adminKeys.all, 'previoBorrado', userId] as const,
 }
 
@@ -399,6 +401,40 @@ export function useDeleteRequest(id: string) {
     },
     onError: (e: unknown) => {
       toast.error((e as { message?: string } | null)?.message || 'No se ha podido borrar')
+    },
+  })
+}
+
+/** La última propuesta de Claude para una solicitud, o null si aún no hay. */
+export function useProposal(requestId: string | undefined) {
+  return useQuery({
+    queryKey: adminKeys.propuesta(requestId ?? ''),
+    enabled: !!requestId,
+    // Mientras Claude la prepara, los días van llegando.
+    refetchInterval: q => q.state.data && !q.state.data.lista_at ? 20_000 : false,
+    queryFn: async (): Promise<AdminProposal | null> => {
+      const { data, error } = await supabase.rpc('admin_proposal', { p_request: requestId! })
+      // Sin la migración 071 todavía no hay propuestas: no es un fallo.
+      if (error?.code === 'PGRST202') return null
+      if (error) throw error
+      return (data as AdminProposal[])[0] ?? null
+    },
+  })
+}
+
+/** Guarda lo marcado y, con `accion`, contesta. Sin ella deja la propuesta sin contestar. */
+export function useAnswerProposal(requestId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    // En fila: un guardado que llega tarde no puede pisar la respuesta.
+    scope: { id: `propuesta-${requestId}` },
+    mutationFn: async ({ id, marcas, accion }: { id: string; marcas: Marcas; accion?: Accion }) => {
+      const { error } = await supabase.rpc('admin_proposal_answer', { p_id: id, p_marcas: marcas, ...(accion && { p_accion: accion }) })
+      if (error) throw error
+    },
+    onSuccess: (_, { id, marcas, accion }) => {
+      qc.setQueryData<AdminProposal | null>(adminKeys.propuesta(requestId), f => f && f.id === id
+        ? { ...f, marcas, accion: accion ?? null, respondida_at: accion ? new Date().toISOString() : null } : f)
     },
   })
 }

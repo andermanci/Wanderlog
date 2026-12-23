@@ -1,4 +1,5 @@
 import type { Contestado } from '../../supabase/functions/_shared/tripRequest'
+import type { Accion, Marcas } from '../../supabase/functions/_shared/propuesta'
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
@@ -1125,6 +1126,14 @@ export type Database = {
         Args: { p_id: string }
         Returns: undefined
       }
+      admin_proposal: {
+        Args: { p_request: string }
+        Returns: AdminProposal[]
+      }
+      admin_proposal_answer: {
+        Args: { p_id: string; p_marcas: Marcas; p_accion?: Accion }
+        Returns: undefined
+      }
       admin_users: {
         Args: { p_q?: string | null; p_limit?: number; p_offset?: number; p_user?: string }
         Returns: AdminUserRow[]
@@ -1321,6 +1330,19 @@ export interface AdminRequest {
   notas: string | null
   salud_at: string | null
   avisada_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** La última propuesta de una solicitud. `content` se lee con limpiarPropuesta. */
+export interface AdminProposal {
+  id: string
+  version: number
+  content: unknown
+  lista_at: string | null
+  marcas: unknown
+  accion: Accion | null
+  respondida_at: string | null
   created_at: string
   updated_at: string
 }

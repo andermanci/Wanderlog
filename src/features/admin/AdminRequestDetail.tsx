@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Check, Copy, HeartPulse, Inbox, Mail, MailWarning, Send, Trash2, X } from 'lucide-react'
+import { Check, Copy, HeartPulse, Inbox, ListChecks, Mail, MailWarning, Send, Trash2, X } from 'lucide-react'
 import { Badge, Button, Card, Confirm, Empty, Field, Notice, Page, Section, Select, Stack, Textarea } from '@/design'
-import { useAdminRequest, useDeleteRequest, useUpdateRequest } from '@/lib/queries/admin'
+import { useAdminRequest, useDeleteRequest, useProposal, useUpdateRequest } from '@/lib/queries/admin'
 import { useShareTrip } from '@/lib/queries/sharing'
 import { useTrips } from '@/lib/queries/trips'
 import { useAuthStore } from '@/store/authStore'
 import { formatDate } from '@/lib/utils'
 import type { AdminRequest } from '@/types/database'
-import { bloques, cuentas, textoDestino, textoFechas, textoParaClaude } from '../../../supabase/functions/_shared/tripRequest'
+import { bloques, cuentas, textoDestino, textoFechas } from '../../../supabase/functions/_shared/tripRequest'
+import { textoParaClaude } from '../../../supabase/functions/_shared/encargo'
 import { Dato, Datos, TablaSkeleton } from './piezas'
 import { ESTADOS } from './solicitudes'
 
@@ -153,6 +154,7 @@ function Preparar({ s }: { s: AdminRequest }) {
   const { data: viajes } = useTrips()
   const cambiar = useUpdateRequest(s.id)
   const compartir = useShareTrip(s.trip_id ?? '')
+  const { data: propuesta } = useProposal(s.id)
   const [confirmar, setConfirmar] = useState(false)
   // Solo los propios, los últimos creados primero: el de Claude acaba de nacer.
   const mios = (viajes ?? []).filter(v => v.user_id === user?.id).sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -178,11 +180,26 @@ function Preparar({ s }: { s: AdminRequest }) {
       <Card className="space-y-6">
         <div>
           <h3 className="title-card">1. Pásaselo a Claude</h3>
-          <p className="mb-3 mt-1 text-sm text-muted-foreground">Copia el encargo con las respuestas, sin su nombre, correo ni teléfono, y pégalo en un chat con el conector. También puedes pedirle allí que mire tus solicitudes aceptadas.</p>
-          <Button variant={s.trip_id ? 'outline' : 'primary'} onClick={copiar}><Copy aria-hidden="true" />Copiar para Claude</Button>
+          <p className="mb-3 mt-1 text-sm text-muted-foreground">Copia el encargo, sin su nombre, correo ni teléfono, y pégalo en un chat nuevo con los conectores y la búsqueda web activados. Investiga y deja una propuesta; todavía no crea nada.</p>
+          <Button variant={s.trip_id || propuesta ? 'outline' : 'primary'} onClick={copiar}><Copy aria-hidden="true" />Copiar para Claude</Button>
         </div>
         <div>
-          <h3 className="title-card">2. Enlaza el viaje</h3>
+          <h3 className="title-card">2. Elige en su propuesta</h3>
+          <p className="mb-3 mt-1 text-sm text-muted-foreground">
+            {!propuesta ? 'Cuando la termine, la verás aquí con opciones para marcar.'
+              : !propuesta.lista_at ? 'Claude la está preparando.'
+                : propuesta.accion === 'crear' ? 'Contestada: le has dicho que cree el viaje.'
+                  : propuesta.accion === 'rehacer' ? 'Contestada: le has pedido otra. Aparecerá aquí cuando la termine.'
+                    : 'Está lista. Marca lo que prefieras y copia la respuesta para Claude.'}
+          </p>
+          {propuesta && (
+            <Button asChild variant={propuesta.lista_at && !propuesta.accion ? 'primary' : 'outline'}>
+              <Link to={`/admin/solicitudes/${s.id}/propuesta`}><ListChecks aria-hidden="true" />{propuesta.lista_at && !propuesta.accion ? 'Ver y elegir' : 'Ver la propuesta'}</Link>
+            </Button>
+          )}
+        </div>
+        <div>
+          <h3 className="title-card">3. Enlaza el viaje</h3>
           <p className="mt-1 text-sm text-muted-foreground">Claude lo enlaza solo al crearlo. Si no lo ha hecho, elígelo aquí.</p>
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <Field label="Viaje de esta solicitud" className="min-w-0 flex-1 basis-60">
@@ -198,7 +215,7 @@ function Preparar({ s }: { s: AdminRequest }) {
           </div>
         </div>
         <div>
-          <h3 className="title-card">3. Entrégalo</h3>
+          <h3 className="title-card">4. Entrégalo</h3>
           <p className="mb-3 mt-1 text-sm text-muted-foreground">
             {s.trip_id ? 'Cuando esté revisado, invita al cliente. Podrá verlo, no cambiarlo.' : 'Primero enlaza el viaje.'}
           </p>

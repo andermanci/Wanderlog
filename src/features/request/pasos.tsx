@@ -5,8 +5,8 @@ import {
 import { Link } from 'react-router-dom'
 import { Checkbox, Field, Input, Segmented, Select, SwitchRow, Textarea } from '@/design'
 import {
-  ALOJAMIENTO, ANDAR, COMIDA, INCLUYE, INTERESES, MADRUGAR, MAX_ADULTOS, MAX_MENORES, MAX_NOCHES, MAX_TEXTO, OCASION, RELACION, RESERVADO, RITMO,
-  TRANSPORTE, ZONA, nombreMes, type Opcion, type Paso, type Respuestas,
+  ALOJAMIENTO, ANDAR, CAMBIOS, COMIDA, FAMOSOS, FLEXIBLE, INCLUYE, INTERESES, MADRUGAR, MAX_ADULTOS, MAX_MENORES, MAX_NOCHES, MAX_TEXTO, OCASION, PRIORIDAD, RELACION, RESERVADO, RITMO,
+  TRANSPORTE, VUELOS, ZONA, nombreMes, type Opcion, type Paso, type Respuestas,
 } from '../../../supabase/functions/_shared/tripRequest'
 import { cn } from '@/lib/utils'
 import { BuscadorDestino } from './BuscadorDestino'
@@ -60,6 +60,9 @@ function PasoSalida({ r, poner }: PasoProps) {
           poner({ reservado: nueva === 'nada' ? ['nada'] : v.filter(x => x !== 'nada' || !nueva) })
         }} />
       </Grupo>
+      {!r.reservado.includes('vuelos') && (
+        <Grupo titulo="Si hay que volar"><FichasVarias opciones={VUELOS} valor={r.vuelos} onChange={vuelos => poner({ vuelos })} /></Grupo>
+      )}
       {r.reservado.some(x => x !== 'nada') && (
         <Field label="¿Qué tenéis exactamente?" optional hint="Horarios, hotel, zona… lo que ya no se pueda mover.">
           <Textarea maxLength={MAX_TEXTO} value={r.reservadoDetalle} onChange={e => poner({ reservadoDetalle: e.target.value })} />
@@ -108,6 +111,9 @@ function PasoFechas({ r, poner, hoy }: PasoProps) {
           <Field label="Vuelta"><Input type="date" min={r.desde || hoy} value={r.hasta} onChange={e => poner({ hasta: e.target.value })} /></Field>
         </div>
       )}
+      <Grupo titulo="Si otras fechas salen mucho mejor, ¿podríais moveros?">
+        <Fichas opciones={FLEXIBLE} valor={r.flexible} onChange={flexible => poner({ flexible })} />
+      </Grupo>
     </>
   )
 }
@@ -160,6 +166,7 @@ function PasoAlojamiento({ r, poner }: PasoProps) {
         ))}
       </div>
       <Grupo titulo="¿En qué zona?"><Fichas opciones={ZONA} valor={r.zona} onChange={zona => poner({ zona })} /></Grupo>
+      <Grupo titulo="¿Cambiar de alojamiento durante el viaje?"><Fichas opciones={CAMBIOS} valor={r.cambios} onChange={cambios => poner({ cambios })} /></Grupo>
     </>
   )
 }
@@ -192,6 +199,7 @@ function PasoPresupuesto({ r, poner }: PasoProps) {
         </div>
       )}
       {r.presupuestoTipo !== 'orientad' && <Grupo titulo="¿Qué entra en ese dinero?"><FichasVarias opciones={INCLUYE} valor={r.incluye} onChange={incluye => poner({ incluye })} /></Grupo>}
+      <Grupo titulo="Si no llega para todo, ¿qué es lo primero?"><FichasVarias opciones={PRIORIDAD} valor={r.prioridad} onChange={prioridad => poner({ prioridad })} /></Grupo>
     </>
   )
 }
@@ -225,6 +233,7 @@ function PasoGustos({ r, poner }: PasoProps) {
       <div className="grid grid-cols-2 gap-2.5">
         {INTERESES.map(o => <Tarjeta key={o.id} apilada activa={r.intereses.includes(o.id)} icono={ICONO_INTERES[o.id] ?? Camera} titulo={o.label} onClick={() => poner({ intereses: alternar(r.intereses, o.id) })} />)}
       </div>
+      <Grupo titulo="¿Qué sitios preferís?"><Fichas opciones={FAMOSOS} valor={r.famosos} onChange={famosos => poner({ famosos })} /></Grupo>
       {texto('imprescindibles', 'Lo que tenéis que ver sí o sí', 'Un sitio, un espectáculo, un restaurante…')}
       {texto('evitar', '¿Algo que queráis evitar?', 'Colas, museos largos, alturas…')}
       {texto('conocidos', '¿Ya habéis estado? ¿Qué conocéis?', 'Para no repetir')}
