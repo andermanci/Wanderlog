@@ -18,8 +18,9 @@ export async function fetchBookings(tripId: string): Promise<TripBooking[]> {
   return data ?? []
 }
 
-export function useBookings(tripId: string) {
-  return useQuery({ queryKey: bookingKeys.all(tripId), enabled: !!tripId, queryFn: () => fetchBookings(tripId) })
+/** `alVolver`: se releen al volver a la pestaña, por si Claude las ha cambiado mientras. */
+export function useBookings(tripId: string, alVolver = false) {
+  return useQuery({ queryKey: bookingKeys.all(tripId), enabled: !!tripId, queryFn: () => fetchBookings(tripId), ...(alVolver && { refetchOnWindowFocus: 'always', refetchOnMount: 'always' }) })
 }
 
 /** Marcar como reservada. Por RPC: también lo hace quien solo puede ver el viaje. */

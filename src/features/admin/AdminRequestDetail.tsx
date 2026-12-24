@@ -15,6 +15,7 @@ import { Avance } from './Avance'
 import { Cobro } from './Cobro'
 import { EscribirCliente } from './EscribirCliente'
 import { correoA } from './mensajes'
+import { PreciosReservas } from './PreciosReservas'
 import { TablaSkeleton } from './piezas'
 import { EnlaceCliente } from './propuesta/EnlaceCliente'
 import { FotoSitio } from './propuesta/Foto'
@@ -248,6 +249,7 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
                 {mios.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </Select>
             </Field>
+            {s.trip_id && <PreciosReservas key={s.trip_id} s={s} viaje={s.trip_id} />}
           </PasoDe>
           <PasoDe n={4} titulo="Entrégalo" hecho={hechos[3]} toca={toca === 3}
             texto={hechos[3] ? 'El cliente está invitado. Puede verlo, no cambiarlo.' : s.trip_id ? 'Cuando esté revisado, invita al cliente. Podrá verlo, no cambiarlo.' : 'Le llegará una invitación por correo.'}>
