@@ -1,7 +1,7 @@
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { Link } from 'react-router-dom'
-import { ChevronRight, CircleCheck, Clock, Compass } from 'lucide-react'
+import { CalendarDays, ChevronRight, CircleCheck, Clock, Compass } from 'lucide-react'
 import { Button, Card, Empty, Notice, Page, Section, Skeleton, Stack } from '@/design'
 import { useAllRequests, useSignals } from '@/lib/queries/admin'
 import { cn } from '@/lib/utils'
@@ -25,7 +25,7 @@ export function AdminHoyPage() {
   const hoy = format(ahora, "EEEE, d 'de' MMMM", { locale: es })
 
   return (
-    <Page title="Hoy" subtitle={hoy[0].toUpperCase() + hoy.slice(1)} width="wide">
+    <Page title="Hoy" subtitle={hoy[0].toUpperCase() + hoy.slice(1)} width="wide" actions={<Button asChild variant="outline"><Link to="/admin/solicitudes/calendario"><CalendarDays aria-hidden="true" />Calendario</Link></Button>}>
       {isPending || senales.isPending ? (
         <div className="space-y-3">{[0, 1, 2].map(i => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
       ) : falla ? (

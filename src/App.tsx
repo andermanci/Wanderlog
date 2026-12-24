@@ -65,6 +65,7 @@ const AdminTripDetailPage = page(() => import('@/features/admin/AdminTripDetail'
 const AdminVisitsPage = page(() => import('@/features/admin/AdminVisits'), 'AdminVisitsPage')
 const AdminEventsPage = page(() => import('@/features/admin/AdminEvents'), 'AdminEventsPage')
 const AdminRequestsPage = page(() => import('@/features/admin/AdminRequests'), 'AdminRequestsPage')
+const AdminCalendarioPage = page(() => import('@/features/admin/AdminCalendario'), 'AdminCalendarioPage')
 const AdminRequestDetailPage = page(() => import('@/features/admin/AdminRequestDetail'), 'AdminRequestDetailPage')
 const ProposalPage = page(() => import('@/features/admin/propuesta/ProposalPage'), 'ProposalPage')
 const AdminPreciosPage = page(() => import('@/features/admin/AdminPrecios'), 'AdminPreciosPage')
@@ -214,6 +215,7 @@ export default function App() {
                 <Route index element={<AdminHoyPage />} />
                 <Route path="plataforma" element={<AdminOverviewPage />} />
                 <Route path="solicitudes" element={<AdminRequestsPage />} />
+                <Route path="solicitudes/calendario" element={<AdminCalendarioPage />} />
                 <Route path="solicitudes/:requestId" element={<AdminRequestDetailPage />} />
                 <Route path="usuarios" element={<AdminUsersPage />} />
                 <Route path="usuarios/:userId" element={<AdminUserDetailPage />} />

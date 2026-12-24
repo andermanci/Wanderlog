@@ -12,6 +12,7 @@ import { cn, formatDate } from '@/lib/utils'
 import type { AdminRequest } from '@/types/database'
 import { bloques, resumenGrupo, textoDestino, textoPresupuesto } from '../../../supabase/functions/_shared/tripRequest'
 import { textoParaClaude } from '../../../supabase/functions/_shared/encargo'
+import { Coincide } from './AdminCalendario'
 import { Avance } from './Avance'
 import { Cobro } from './Cobro'
 import { EscribirCliente } from './EscribirCliente'
@@ -91,6 +92,7 @@ function Detalle({ s }: { s: AdminRequest }) {
             <Card className="border-2 border-primary">
               <h2 className="font-serif text-2xl font-medium">¿La preparáis?</h2>
               <p className="mt-1.5 text-muted-foreground">Léela entera antes de decidir. El cliente no recibe ningún aviso: al aceptarla te preparamos un mensaje con el precio para que se lo mandes.</p>
+              <Coincide s={s} />
               <div className="mt-5 flex flex-wrap gap-3">
                 <Button variant="primary" size="lg" loading={cambiar.isPending} onClick={() => cambiar.mutate({ p_status: 'aceptada' }, { onSuccess: () => setEscribir(true) })}><Check aria-hidden="true" />Aceptar</Button>
                 <Button variant="outline" size="lg" disabled={cambiar.isPending} onClick={() => cambiar.mutate({ p_status: 'descartada' })}><X aria-hidden="true" />Descartar</Button>

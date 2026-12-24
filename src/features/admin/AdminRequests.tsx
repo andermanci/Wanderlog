@@ -6,6 +6,7 @@ import { PAGINA, useAdminRequests, useNewRequests, useSignals } from '@/lib/quer
 import { cn, formatDate } from '@/lib/utils'
 import type { AdminRequestRow, RequestStatus } from '@/types/database'
 import { resumenGrupo, textoDestino, textoPresupuesto } from '../../../supabase/functions/_shared/tripRequest'
+import { VistaSolicitudes } from './AdminCalendario'
 import { tarea } from './hoy'
 import { Paginacion } from './piezas'
 import { FotoSitio } from './propuesta/Foto'
@@ -28,7 +29,7 @@ export function AdminRequestsPage() {
   const grupos = GRUPOS.map(titulo => ({ titulo, filas: data?.filas.filter(s => grupoDe(s) === titulo) ?? [] })).filter(g => g.filas.length)
 
   return (
-    <Page title="Solicitudes" subtitle={nuevas ? `${nuevas === 1 ? 'Hay una nueva' : `Hay ${nuevas} nuevas`} por decidir.` : 'Los viajes a medida que os piden desde la web.'} width="wide">
+    <Page title="Solicitudes" subtitle={nuevas ? `${nuevas === 1 ? 'Hay una nueva' : `Hay ${nuevas} nuevas`} por decidir.` : 'Los viajes a medida que os piden desde la web.'} width="wide" actions={<VistaSolicitudes vista="lista" />}>
       <div role="group" aria-label="Filtrar por estado" className="no-scrollbar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
         <Chip selected={!estado} onClick={() => filtrar('')}>Todas</Chip>
         {(Object.keys(ESTADOS) as RequestStatus[]).map(id => (
