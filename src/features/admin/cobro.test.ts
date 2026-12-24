@@ -3,7 +3,7 @@ import { limpiarRespuestas, sinContacto } from '../../../supabase/functions/_sha
 import { cobro, precioValido } from './solicitudes'
 
 const answers = sinContacto(limpiarRespuestas({ destinoModo: 'sitio', destino: 'Japón', fechasModo: 'exactas', desde: '2027-04-03', hasta: '2027-04-15', adultos: 2, menores: [] }))
-const con = (x: object) => cobro({ answers, status: 'aceptada', trip_id: null, precio: null, acepto_at: null, pago1_at: null, pago2_at: null, ...x })
+const con = (x: object) => cobro({ answers, status: 'aceptada', trip_id: null, tarifa: null, precio: null, acepto_at: null, pago1_at: null, pago2_at: null, ...x })
 const si = { precio: 455, acepto_at: 'x' }
 
 describe('cobro', () => {

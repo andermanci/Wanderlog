@@ -25,10 +25,10 @@ export const nochesDe = (r: Contestado) => r.fechasModo === 'exactas' ? nochesEn
 /** El precio escrito a mano: entero y con un tope, o null. 0 = esta vez no se cobra. */
 export const precioValido = (x: string) => /^\d{1,5}$/.test(x) && Number(x) <= 20000 ? Number(x) : null
 
-type Trato = Pick<AdminRequestRow, 'status' | 'answers' | 'trip_id' | 'precio' | 'acepto_at' | 'pago1_at' | 'pago2_at'>
+type Trato = Pick<AdminRequestRow, 'status' | 'answers' | 'trip_id' | 'tarifa' | 'precio' | 'acepto_at' | 'pago1_at' | 'pago2_at'>
 /** Cómo va el cobro: las dos mitades, qué se apunta ahora y qué falta que haga el cliente, si falta algo. */
 export function cobro(s: Trato): { precio: number; mitades: [number, number]; toca: Hito | null; falta: Hito | null } {
-  const { precio } = cuentas(s.answers, s.precio), primera = Math.ceil(precio / 2)
+  const { precio } = cuentas(s.answers, s), primera = Math.ceil(precio / 2)
   const toca = !s.acepto_at ? 'acepto' : !precio ? null : !s.pago1_at ? 'pago1' : !s.pago2_at ? 'pago2' : null
   // Si ya hay viaje y no se apuntó el sí, es que no se lleva la cuenta aquí. La segunda mitad se paga al entregarlo.
   const falta = s.status === 'nueva' || s.status === 'descartada' || (toca === 'acepto' && (s.status !== 'aceptada' || s.trip_id)) || (toca === 'pago2' && s.status !== 'entregada') ? null : toca

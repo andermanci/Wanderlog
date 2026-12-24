@@ -189,7 +189,7 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
 
   async function copiar() {
     try {
-      await navigator.clipboard.writeText(textoParaClaude(s.id, s.answers, s.precio))
+      await navigator.clipboard.writeText(textoParaClaude(s.id, s.answers, s))
       toast.success('Copiado. Pégalo en Claude.')
     } catch {
       toast.error('No se ha podido copiar')

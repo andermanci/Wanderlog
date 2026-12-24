@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 const SECCIONES = [
   { to: '/admin', label: 'Resumen', end: true },
   { to: '/admin/solicitudes', label: 'Solicitudes' },
+  { to: '/admin/precios', label: 'Precios' },
   { to: '/admin/usuarios', label: 'Usuarios' },
   { to: '/admin/viajes', label: 'Viajes' },
   { to: '/admin/visitas', label: 'Visitas' },
@@ -39,7 +40,7 @@ export function AdminLayout() {
             </Button>
           </div>
 
-          {/* Scroll horizontal en móvil: siete secciones no caben, y partirlas
+          {/* Scroll horizontal en móvil: ocho secciones no caben, y partirlas
               en dos filas descoloca la cabecera al cambiar de pestaña. */}
           <nav className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label="Secciones de administración">
             {SECCIONES.map(({ to, label, end }) => (

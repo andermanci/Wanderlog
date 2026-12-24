@@ -2,7 +2,7 @@
 // válido. Módulo PURO, porque lo comparten la web (Vite) y
 // las Edge Functions (Deno): una sola lista de preguntas para todos.
 
-import { precioViaje } from './tarifa.ts'
+import { leerTarifa, precioViaje, TARIFA } from './tarifa.ts'
 
 export interface Opcion { id: string; label: string; nota?: string }
 
@@ -332,11 +332,14 @@ export function textoPresupuesto(r: Contestado): string {
 
 export const miles = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '.')
 
+/** Lo que se le cobra a esta solicitud: el precio acordado, si lo hay, y la tarifa del día en que llegó. */
+export interface Trato { precio?: number | null; tarifa?: unknown }
+
 /** Días, personas y cuentas: lo que se cobra (el precio acordado o, si no hay, la tarifa) y lo que queda para el viaje. */
-export function cuentas(r: Contestado, acordado?: number | null): { dias: number; personas: number; tarifa: number; precio: number; total: number | null; paraViaje: number | null } {
+export function cuentas(r: Contestado, trato: Trato = {}): { dias: number; personas: number; tarifa: number; precio: number; total: number | null; paraViaje: number | null } {
   const dias = (r.fechasModo === 'exactas' ? nochesEntre(r.desde, r.hasta) : r.noches) + 1
   const personas = r.adultos + r.menores.length
-  const tarifa = precioViaje(dias, personas), precio = acordado ?? tarifa
+  const tarifa = precioViaje(dias, personas, leerTarifa(trato.tarifa) ?? TARIFA), precio = trato.precio ?? tarifa
   const total = r.presupuestoTipo === 'orientad' ? null : r.presupuestoTipo === 'persona' ? r.presupuesto * personas : r.presupuesto
   return { dias, personas, tarifa, precio, total, paraViaje: total === null ? null : Math.max(0, total - precio) }
 }

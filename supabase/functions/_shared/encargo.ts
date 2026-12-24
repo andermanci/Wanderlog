@@ -6,13 +6,13 @@
 import { MARCA } from './marca.ts'
 import { HOTELES } from './ruta.ts'
 import { cambios, DEL_CLIENTE, total, type Accion, type Marcas, type Propuesta } from './propuesta.ts'
-import { bloques, cuentas, etiquetas, INCLUYE, miles, type Contestado } from './tripRequest.ts'
+import { bloques, cuentas, etiquetas, INCLUYE, miles, type Contestado, type Trato } from './tripRequest.ts'
 
 // Cada línea del cliente lleva «> » delante: así no puede cerrar el bloque.
 const cita = (s: string) => s.split('\n').map(l => `> ${l}`).join('\n')
 
-function dinero(r: Contestado, precio?: number | null): string {
-  const c = cuentas(r, precio)
+function dinero(r: Contestado, trato?: Trato): string {
+  const c = cuentas(r, trato)
   if (c.total === null) return `No ha dicho presupuesto. Propón dos niveles, uno ajustado y otro cómodo: el que recomiendes, desarrollado, y el otro como ajustes con su diferencia de precio. Nuestra tarifa (${miles(c.precio)} €) va aparte.`
   return `Tiene ${miles(c.total)} € en total. De ahí sale nuestra tarifa, ${miles(c.precio)} €, así que para el viaje quedan ${miles(c.paraViaje!)} €. Ese es el tope para ${c.personas} persona${c.personas === 1 ? '' : 's'} y ${c.dias} días${r.incluye.length ? `, y tiene que cubrir: ${etiquetas(INCLUYE, r.incluye).toLowerCase()}` : ''}. No lo apures: deja cerca de un 10 % para imprevistos.`
 }
@@ -25,7 +25,7 @@ const contar = (id: string, fases: string) => `Mientras trabajas, sigo desde el 
 - Es solo informativo: si falla, sigue con lo tuyo. No pongas datos de salud ni nada personal del cliente.`
 
 /** El primer encargo: lo devuelve ver_solicitud y se copia desde el panel. Sin nombre, correo ni teléfono. */
-export function textoParaClaude(id: string, r: Contestado, precio?: number | null): string {
+export function textoParaClaude(id: string, r: Contestado, trato?: Trato): string {
   const datos = bloques(r).map(b => cita(`${b.titulo.toUpperCase()}\n${b.filas.map(([k, v]) => `- ${k}: ${v}`).join('\n')}`)).join('\n>\n')
   return `Eres quien organiza este viaje en ${MARCA}, y tienes que hacerlo como lo haría una persona experta que conoce el destino. Es la solicitud ${id}, que ya he aceptado.
 
@@ -39,7 +39,7 @@ ${contar(id, 'entender, investigar, ruta, precios, dias, revisar')}
 
 ${datos}
 
-DINERO: ${dinero(r, precio)}
+DINERO: ${dinero(r, trato)}
 
 ## 1. Entiende a quién va dirigido
 Lee la solicitud entera y saca qué haría que este viaje les encantara y qué lo estropearía. Un mismo destino no se organiza igual para una luna de miel que para una familia con niños. Las alergias y la accesibilidad mandan sobre todo lo demás. Si se contradicen (mucho que ver y poca prisa, por ejemplo), decide tú y explícalo.

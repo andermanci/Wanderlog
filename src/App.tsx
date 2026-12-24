@@ -64,6 +64,7 @@ const AdminEventsPage = page(() => import('@/features/admin/AdminEvents'), 'Admi
 const AdminRequestsPage = page(() => import('@/features/admin/AdminRequests'), 'AdminRequestsPage')
 const AdminRequestDetailPage = page(() => import('@/features/admin/AdminRequestDetail'), 'AdminRequestDetailPage')
 const ProposalPage = page(() => import('@/features/admin/propuesta/ProposalPage'), 'ProposalPage')
+const AdminPreciosPage = page(() => import('@/features/admin/AdminPrecios'), 'AdminPreciosPage')
 const AdminAuditPage = page(() => import('@/features/admin/AdminAudit'), 'AdminAuditPage')
 
 // Rutas de la interfaz anterior que ahora viven dentro del Plan. Se conservan
@@ -215,6 +216,7 @@ export default function App() {
                 <Route path="viajes/:tripId" element={<AdminTripDetailPage />} />
                 <Route path="visitas" element={<AdminVisitsPage />} />
                 <Route path="eventos" element={<AdminEventsPage />} />
+                <Route path="precios" element={<AdminPreciosPage />} />
                 <Route path="auditoria" element={<AdminAuditPage />} />
               </Route>
             </Route>

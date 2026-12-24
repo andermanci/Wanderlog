@@ -12,7 +12,8 @@ import { Contador } from '@/features/request/piezas'
 import { destinoPorNombre } from '@/features/request/destinos'
 import { SinEscena } from '@/features/request/escena/SinEscena'
 import { ESPACIO, colorArriba, type EstadoEscena } from '@/features/request/escena/tipos'
-import { TARIFA, precioViaje } from '../../../supabase/functions/_shared/tarifa'
+import { useTarifa } from '@/lib/queries/tarifa'
+import { precioViaje } from '../../../supabase/functions/_shared/tarifa'
 // Imágenes sacadas de la propia escena 3D y de la app con un viaje de ejemplo.
 import globoFijo from '@/assets/portada/portada-globo.webp'
 import islaDia from '@/assets/portada/portada-isla-dia.webp'
@@ -79,6 +80,7 @@ function Pedir({ children = 'Pedir mi viaje', className }: { children?: ReactNod
 
 /** La portada pública: qué hacemos, cuánto cuesta y cómo pedirlo. */
 export function LandingPage() {
+  const { data: tarifa } = useTarifa()
   useSiempreClaro()
   const [tramo, setTramo] = useState(0)
   const [abajo, setAbajo] = useState(false)
@@ -190,7 +192,7 @@ export function LandingPage() {
                 </p>
                 <div className="pointer-events-auto mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
                   <Pedir />
-                  <span className="text-sm text-white/75">Desde {euros(TARIFA.minimo)}. Pedirlo no te compromete.</span>
+                  <span className="text-sm text-white/75">{tarifa && `Desde ${euros(precioViaje(1, 1, tarifa))}. `}Pedirlo no te compromete.</span>
                 </div>
               </div>
             </section>
@@ -283,6 +285,7 @@ function Viajes() {
 const FIGURAS = [fig1, fig2, fig5, fig6, fig3, fig4]
 
 function Precio() {
+  const { data: t, isError } = useTarifa()
   const [dias, setDias] = useState(7)
   const [personas, setPersonas] = useState(4)
   return (
@@ -291,7 +294,10 @@ function Precio() {
         <div>
           <h2 className="title-hero">Un precio que sabes antes de empezar</h2>
           <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-            {euros(TARIFA.porDia)} por día de viaje, para todo el grupo, con un mínimo de {euros(TARIFA.minimo)}. A partir de {TARIFA.personas + 1} personas, {euros(TARIFA.personaExtra)} más al día por cada una.
+            {t ? <>
+              {euros(t.porDia)} por día de viaje, para todo el grupo{t.minimo > 0 && `, con un mínimo de ${euros(t.minimo)}`}.
+              {t.personaExtra > 0 && ` A partir de ${t.personas + 1} personas, ${euros(t.personaExtra)} más al día por cada una.`}
+            </> : 'Un precio por día de viaje, para todo el grupo.'}
           </p>
           <ul className="mt-7 space-y-3 leading-relaxed">
             <li className="flex gap-3"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />Primero te confirmamos el precio. Solo empezamos si te encaja.</li>
@@ -317,7 +323,7 @@ function Precio() {
             <Contador etiqueta="Personas" valor={personas} min={1} max={12} onChange={setPersonas} />
             <div className="mt-3 border-t border-border pt-5" aria-live="polite">
               <p className="text-sm text-muted-foreground">Preparar tu viaje</p>
-              <p className="font-serif text-6xl font-medium tabular-nums tracking-tight">{euros(precioViaje(dias, personas))}</p>
+              <p className="font-serif text-6xl font-medium tabular-nums tracking-tight">{t ? euros(precioViaje(dias, personas, t)) : isError ? <span className="text-2xl">Te lo decimos al contestarte</span> : <span className="animate-pulse text-muted-foreground">… €</span>}</p>
             </div>
             <Pedir className="mt-5 w-full" />
           </div>

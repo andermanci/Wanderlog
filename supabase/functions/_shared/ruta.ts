@@ -2,7 +2,7 @@
 // que no se va y se vuelve, que no se repite zona otro día, que está abierto y
 // que cabe en el dinero. Módulo PURO: los horarios se le pasan ya leídos.
 
-import { cuentas, type Contestado } from './tripRequest.ts'
+import { cuentas, type Contestado, type Trato } from './tripRequest.ts'
 import { aplicar, elegida, fechaTexto, masDias, SIN_MARCAS, type Aviso, type Bloque, type Dia, type Marcas, type Propuesta } from './propuesta.ts'
 
 export interface Punto { lat: number; lng: number }
@@ -81,8 +81,8 @@ export interface Contexto {
   /** Han dicho que no pueden moverse de esas fechas. */
   fechasCerradas: boolean
 }
-export function contexto(r: Contestado, precio?: number | null): Contexto {
-  const n = cuentas(r, precio)
+export function contexto(r: Contestado, trato?: Trato): Contexto {
+  const n = cuentas(r, trato)
   return {
     ritmo: r.ritmo, andar: r.andar, madrugar: r.madrugar, paraViaje: n.paraViaje, noches: n.dias - 1,
     exactas: r.fechasModo === 'exactas' ? { desde: r.desde, hasta: r.hasta } : null, fechasCerradas: r.flexible === 'no',

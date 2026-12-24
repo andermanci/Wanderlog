@@ -10,7 +10,7 @@ import { cobro, precioValido } from './solicitudes'
 
 /** Lo acordado y lo cobrado. Es un apunte: aquí no se paga nada. */
 export function Cobro({ s }: { s: AdminRequest }) {
-  const c = cuentas(s.answers, s.precio), { mitades, toca } = cobro(s)
+  const c = cuentas(s.answers, s), { mitades, toca } = cobro(s)
   const apuntar = useDeal(s.id)
   const [nuevo, setNuevo] = useState<string | null>(null)
   const n = precioValido(nuevo ?? ''), activa = s.status !== 'nueva' && s.status !== 'descartada'

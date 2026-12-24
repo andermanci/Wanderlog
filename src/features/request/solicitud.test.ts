@@ -97,12 +97,18 @@ describe('tarifa', () => {
     expect(precioViaje(7, 4)).toBe(245)
     expect(precioViaje(10, 6)).toBe(450)
   })
+  it('cada solicitud, con la tarifa de su día', () => {
+    const r = sinContacto(limpiarRespuestas({ ...completa, noches: 9, presupuestoTipo: 'persona', presupuesto: 1000 })), tarifa = { porDia: 50, minimo: 200, personas: 1, personaExtra: 10 }
+    expect(cuentas(r, { tarifa })).toMatchObject({ tarifa: 600, precio: 600, paraViaje: 1400 })
+    expect(cuentas(r, { tarifa, precio: 100 })).toMatchObject({ tarifa: 600, precio: 100 })
+    expect(cuentas(r, { tarifa: { porDia: 'gratis' } }).tarifa).toBe(350)
+  })
   it('la tarifa sale del presupuesto y Claude recibe lo que queda', () => {
     const r = sinContacto(limpiarRespuestas({ ...completa, noches: 9, presupuestoTipo: 'persona', presupuesto: 1000 }))
     expect(cuentas(r)).toEqual({ dias: 10, personas: 2, tarifa: 350, precio: 350, total: 2000, paraViaje: 1650 })
-    expect(cuentas(r, 175)).toMatchObject({ tarifa: 350, precio: 175, paraViaje: 1825 })
-    expect(cuentas(r, 0).paraViaje).toBe(2000)
-    expect(textoParaClaude('x', r, 175)).toContain('nuestra tarifa, 175 €, así que para el viaje quedan 1.825 €')
+    expect(cuentas(r, { precio: 175 })).toMatchObject({ tarifa: 350, precio: 175, paraViaje: 1825 })
+    expect(cuentas(r, { precio: 0 }).paraViaje).toBe(2000)
+    expect(textoParaClaude('x', r, { precio: 175 })).toContain('nuestra tarifa, 175 €, así que para el viaje quedan 1.825 €')
     expect(textoParaClaude('x', r)).toContain('para el viaje quedan 1.650 €')
     expect(textoParaClaude('x', { ...r, presupuestoTipo: 'orientad' })).toContain('dos niveles')
   })

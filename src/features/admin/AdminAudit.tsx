@@ -24,6 +24,7 @@ const ACCIONES: Record<string, string> = {
   'request.pago1': 'Apuntó la primera mitad del pago',
   'request.pago2': 'Apuntó la segunda mitad del pago',
   'request.delete': 'Borró una solicitud de viaje',
+  'pricing.update': 'Cambió la tarifa',
   'trip.transfer': 'Transfirió un viaje',
 }
 

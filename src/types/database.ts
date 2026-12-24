@@ -1123,6 +1123,11 @@ export type Database = {
         Args: { p_id: string; p_status?: RequestStatus; p_notas?: string; p_trip?: string }
         Returns: undefined
       }
+      tarifa_actual: { Args: Record<string, never>; Returns: unknown }
+      admin_pricing_update: {
+        Args: { p_por_dia: number; p_minimo: number; p_personas: number; p_persona_extra: number }
+        Returns: undefined
+      }
       admin_request_deal: {
         Args: { p_id: string; p_precio?: number; p_hito?: Hito; p_hecho?: boolean }
         Returns: undefined
@@ -1334,6 +1339,8 @@ export interface AdminRequestRow {
   acepto_at: string | null
   pago1_at: string | null
   pago2_at: string | null
+  /** La del día en que llegó. Se lee con leerTarifa. */
+  tarifa: unknown
 }
 
 export interface AdminRequest {
@@ -1356,6 +1363,8 @@ export interface AdminRequest {
   acepto_at: string | null
   pago1_at: string | null
   pago2_at: string | null
+  /** La del día en que llegó. Se lee con leerTarifa. */
+  tarifa: unknown
 }
 
 /** La última propuesta de una solicitud. `content` se lee con limpiarPropuesta. */

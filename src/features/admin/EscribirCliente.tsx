@@ -11,7 +11,7 @@ import { precioValido } from './solicitudes'
 
 /** El mensaje para el cliente al aceptar su solicitud: se revisa aquí y se envía desde el correo o WhatsApp. */
 export function EscribirCliente({ s, open, onOpenChange }: { s: AdminRequest; open: boolean; onOpenChange: (x: boolean) => void }) {
-  const { tarifa, precio: acordado, dias, personas } = cuentas(s.answers, s.precio)
+  const { tarifa, precio: acordado, dias, personas } = cuentas(s.answers, s)
   const guardar = useDeal(s.id), pagado = !!s.pago1_at
   // null = el precio guardado o, si no hay, la tarifa.
   const [escrito, setEscrito] = useState<string | null>(null)
