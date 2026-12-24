@@ -23,7 +23,7 @@ export function Galeria({ fotos, sitio, icono, nombre, className, children }: { 
   return (
     <div className={cn('relative overflow-hidden', className)}>
       {fotos.length
-        ? <Photo key={fotos[i]} src={fotos[i]} alt="" referrerPolicy="no-referrer" className="size-full animate-fade-in object-cover" fallback={<FotoSitio sitio={sitio} icono={icono} className="size-full" />} />
+        ? <Photo key={fotos[i]} src={fotos[i]} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full animate-fade-in object-cover" fallback={<FotoSitio sitio={sitio} icono={icono} className="size-full" />} />
         : <FotoSitio sitio={sitio} icono={icono} className="size-full" />}
       {children}
       {fotos.length > 1 && (

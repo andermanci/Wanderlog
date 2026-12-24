@@ -251,6 +251,15 @@ export function faltanBlogs(p: Propuesta): Aviso[] {
   return [{ nivel: 'grave', fecha: null, texto: `${n === 0 ? 'No hay ningún blog de viajeros' : n === 1 ? 'Solo hay un blog de viajeros' : `Solo hay ${n} blogs de viajeros`} entre las fuentes: hacen falta al menos ${BLOGS} distintos, leídos de verdad.` }]
 }
 
+/** Quien elige quiere comparar: con dos o tres hoteles por sitio no hay donde escoger. */
+export const HOTELES = 6
+export function faltanHoteles(p: Propuesta, reservado: string[]): Aviso[] {
+  if (reservado.includes('alojamiento')) return []
+  return p.bases.filter(b => b.opciones.length < HOTELES).map(b => ({
+    nivel: 'grave', fecha: null, texto: `${b.lugar}: ${b.opciones.length === 1 ? 'solo hay un alojamiento' : `solo hay ${b.opciones.length} alojamientos`} para elegir. Busca al menos ${HOTELES}, de precios y estilos distintos.`,
+  }))
+}
+
 /** Lo recomendado y, además, que cada alternativa de los días también cabe si se elige. */
 export function comprobarTodo(p: Propuesta, c: Contexto, horarios: Map<string, Horario> = new Map()): Aviso[] {
   const base = comprobar(p, c, horarios), out = [...base]

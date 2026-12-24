@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Check, ExternalLink, Map as Mapa, MessageSquare, RotateCcw, Users, X, type LucideIcon } from 'lucide-react'
-import { Badge, Button, Textarea } from '@/design'
+import { Badge, Button, Segmented, Textarea } from '@/design'
 import { cn } from '@/lib/utils'
 import { elegida, QUITAR, type Eleccion, type Opcion } from '../../../../supabase/functions/_shared/propuesta'
 import { sin, useEligiendo } from './contexto'
@@ -88,11 +88,23 @@ export function Tarjetas({ e, nombre, hotelEn, icono, noches, billete }: {
   const { m, marcar, cerrada, nuevas } = useEligiendo()
   const grupo = useId(), actual = elegida(e, m), base = e.opciones[0], varias = e.opciones.length > 1
   const precios = e.opciones.map(o => o.precio).filter((x): x is number => x !== null)
+  // Con muchos hoteles hay que poder mirarlos por precio. Los que no lo traen, al final.
+  const [orden, setOrden] = useState<'recomendados' | 'precio'>('recomendados')
+  const ordenable = !billete && e.opciones.length > 3 && precios.length > 1
+  const enOrden = ordenable && orden === 'precio' ? [...e.opciones].sort((a, b) => (a.precio ?? Infinity) - (b.precio ?? Infinity)) : e.opciones
+  const cuesta = (n: number) => euros(noches ? n / noches : n)
   const barata = precios.length > 1 && precios.length === e.opciones.length ? Math.min(...precios) : null
   return (
+    <>
+    {ordenable && (
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted-foreground"><span className="font-medium text-foreground">{e.opciones.length} opciones</span>, de {cuesta(Math.min(...precios))} a {cuesta(Math.max(...precios))}{noches ? ' la noche' : ''}</p>
+        <Segmented size="sm" label="Ordenar" value={orden} onChange={setOrden} options={[{ value: 'recomendados', label: 'Recomendados' }, { value: 'precio', label: 'Más baratos' }]} />
+      </div>
+    )}
     <fieldset disabled={cerrada} className={cn('grid min-w-0 gap-4', !billete && varias && 'sm:grid-cols-2')}>
       <legend className="sr-only">Elige: {nombre}</legend>
-      {e.opciones.map((o, i) => {
+      {enOrden.map((o, i) => {
         const activa = o === actual
         const Icono = icono
         return (
@@ -133,6 +145,7 @@ export function Tarjetas({ e, nombre, hotelEn, icono, noches, billete }: {
         )
       })}
     </fieldset>
+    </>
   )
 }
 

@@ -4,6 +4,7 @@
 // Lo que ha escrito el cliente va siempre marcado como datos, no como órdenes.
 
 import { MARCA } from './marca.ts'
+import { HOTELES } from './ruta.ts'
 import { cambios, DEL_CLIENTE, total, type Accion, type Marcas, type Propuesta } from './propuesta.ts'
 import { bloques, cuentas, etiquetas, INCLUYE, miles, type Contestado } from './tripRequest.ts'
 
@@ -83,7 +84,8 @@ Con los conectores de viajes que tengas (Kiwi o Expedia para vuelos, Booking par
 - Compara precios de varias fechas: las suyas, unos días antes y después, y dos o tres semanas más tarde o más pronto, aunque se salga del mes. Aunque no lo hayan pedido, si moverse ahorra bastante o mejora el tiempo, quiero verlo. Solo te lo saltas si dicen que tienen que ser esas. Ponlo en «fechas», con lo que costaría todo el viaje en cada una y qué cambia.
 - En vuelos compara también otros aeropuertos de salida a los que se llegue bien, llegar por una ciudad y volver por otra, directo o con escala. Cuenta maletas, horas razonables, tiempo de conexión y lo que cuesta llegar al aeropuerto. Lo barato con doce horas de escala no es barato.
 - En alojamiento, primero la zona y luego el hotel: que quede cerca de lo que van a ver o de una buena parada. Precio total con tasas, camas para todos, nota, qué critica la gente en las opiniones recientes y si se puede cancelar.
-- Dame dos o tres opciones reales de cada cosa, diferentes de verdad entre sí (la equilibrada, la que ahorra, la que da un capricho), la recomendada primero.
+- En cada sitio donde se duerma dame entre ${HOTELES} y 8 alojamientos con sitio para esas fechas, para comparar de verdad: varios precios (de los que ahorran al capricho, sin salirte de lo que da el presupuesto), más de un estilo y, si compensa, alguno en otra zona buena. Todos tienen que ser buenos: no rellenes con uno mal valorado o lejos de todo. Haz varias búsquedas en Booking con filtros distintos, no te quedes con los primeros que salgan. En «porque», en qué gana cada uno a los demás. Si en un sitio pequeño no hay tantos que valgan la pena, pon los que haya y explícalo en «motivo_avisos». Si ya tienen el alojamiento reservado, solo ese.
+- En vuelos y transporte, dame dos o tres opciones reales, diferentes de verdad entre sí (la equilibrada, la que ahorra, la que da un capricho), la recomendada primero.
 - Nunca pongas de memoria un precio, un horario ni una disponibilidad. Si no lo encuentras, déjalo sin precio y dilo. No reserves ni pagues nada.
 
 ## 5. Organiza cada día como un buen guía
@@ -121,7 +123,7 @@ Ahora sí, ${viaje ? 'pásalo al viaje' : 'crea el viaje'}:
 1. ${viaje ? `Esta solicitud ya tiene un viaje, el ${viaje}: no crees otro ni toques los demás. Guarda antes una versión de cómo está (guardar_version) y déjalo como dice la propuesta. Lo que haya en él que la propuesta no recoge, pregúntame antes de borrarlo.` : 'Crea un viaje nuevo (crear_viaje) con las fechas de la propuesta y trabaja solo en ese. No toques mis otros viajes. Nada más crearlo, enlázalo con actualizar_solicitud.'}
 2. Aplica mis cambios. Si uno mueve otras cosas, reajusta el día: que siga dando tiempo, sin rodeos y con todo abierto. Lo que no menciono está aceptado: no cambies nada más por tu cuenta y, si ves que algo ya no se sostiene, dímelo.
 3. Pasa los días al plan con crear_actividades: horas, descripciones escritas para quien viaja y google_place_id en todo lo que lo tenga. Los traslados y vuelos, con origen, destino y sus coordenadas. No inventes nada que no esté comprobado: si falta un dato, déjalo vacío y dímelo. Aprovecha en las descripciones los consejos concretos de los blogs y las demás fuentes de la propuesta: por dónde entrar, a qué hora, qué pedir, qué saltarse. Vuelve a abrirlas si hace falta, busca más donde el día se quede soso y cuéntalo con tus palabras.
-4. Los sitios para comer van a Ideas (guardar_lugares), con su place_id y su ubicación, en una lista por día, no como actividades fijas. Lleva también allí las opciones que no he elegido y merezcan la pena, y los planes B.
+4. Los sitios para comer van a Ideas (guardar_lugares), con su place_id y su ubicación, en una lista por día, no como actividades fijas. Lleva también allí los planes que no he elegido y merezcan la pena (los hoteles descartados, no), y los planes B.
 5. Añade los trayectos entre actividades (guardar_trayectos) donde haya transporte público, y la guía práctica del destino con lo que has aprendido: antes de salir, moverse, dinero, costumbres, qué evitar. Lo que haya que hacer, en casillas.
 6. Vuelve a mirar los precios de vuelos y alojamiento, porque cambian. Si alguno ha subido bastante o ya no está, dímelo antes de seguir. En el plan van con su precio total, su enlace y la nota «SIN RESERVAR. Precio visto el» con la fecha de hoy. No reserves ni pagues nada.
 7. El cliente reserva y paga todo él mismo, así que déjaselo hecho en la pantalla «Reservas» del viaje (guardar_filas, tipo «por_reservar»). Una fila por cada cosa, también entradas y traslados con reserva previa, en el orden en que conviene reservar: qué es, fechas, precio total, el día en que se vio ese precio, hasta cuándo conviene reservar, dónde se reserva (solo el nombre de la web), el enlace y la actividad del plan a la que corresponde. En los detalles, escritos para él: para cuántos es, qué incluye y si se puede cancelar.

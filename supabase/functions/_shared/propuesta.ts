@@ -23,6 +23,9 @@ export interface Opcion {
   /** Fotos ya listas para enseñar (Booking, Wikimedia). Si no hay, el panel busca la del sitio. */
   fotos: string[]
 }
+/** Los alojamientos se comparan: caben más que en el resto de cosas. */
+export const MAX_HOTELES = 10
+
 /** Algo que se elige: un hotel, un vuelo, qué hacer una tarde. La primera opción es la recomendada. */
 export interface Eleccion { id: string; opciones: Opcion[] }
 export interface Bloque extends Eleccion {
@@ -102,8 +105,8 @@ export const esFecha = (s: unknown): s is string => typeof s === 'string' && /^\
 const hora = (x: unknown) => { const m = typeof x === 'string' ? /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(x.trim()) : null; return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null }
 export const masDias = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
 
-function opciones(x: unknown): Opcion[] {
-  return lista(x, 5).map((v, i) => {
+function opciones(x: unknown, max = 5): Opcion[] {
+  return lista(x, max).map((v, i) => {
     const o = obj(v), lat = num(o.lat, -90, 90), lng = num(o.lng, -180, 180), sitio = lat !== null && lng !== null
     return {
       id: `o${i + 1}`, titulo: texto(o.titulo, 160), detalle: texto(o.detalle, 1200), porque: texto(o.porque, 500), precio: euros(o.precio),
@@ -161,7 +164,7 @@ export function limpiarPropuesta(x: unknown): Propuesta {
     }).filter(f => f.desde && f.hasta > f.desde),
     bases: lista(p.bases, 20).map((v, i) => {
       const b = obj(v)
-      return { id: `b${i + 1}`, lugar: texto(b.lugar, 100), desde: esFecha(b.desde) ? b.desde : '', hasta: esFecha(b.hasta) ? b.hasta : '', porque: texto(b.porque, 500), opciones: opciones(b.opciones) }
+      return { id: `b${i + 1}`, lugar: texto(b.lugar, 100), desde: esFecha(b.desde) ? b.desde : '', hasta: esFecha(b.hasta) ? b.hasta : '', porque: texto(b.porque, 500), opciones: opciones(b.opciones, MAX_HOTELES) }
     }).filter(b => b.lugar && b.desde && b.hasta > b.desde && b.opciones.length),
     transportes: lista(p.transportes, 12).map((v, i) => ({ id: `t${i + 1}`, titulo: texto(obj(v).titulo, 160), opciones: opciones(obj(v).opciones) })).filter(t => t.titulo && t.opciones.length),
     dias: lista(p.dias, 62).map(limpiarDia).filter((d): d is Dia => d !== null).sort((a, b) => a.fecha.localeCompare(b.fecha)),

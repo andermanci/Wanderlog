@@ -12,10 +12,10 @@ import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { registrarUso } from '../_shared/usage.ts'
 import { textoDestino, textoFechas, textoGrupo, textoPresupuesto, type Contestado } from '../_shared/tripRequest.ts'
 import { textoParaClaude, textoMarcado, textoRespuesta } from '../_shared/encargo.ts'
-import { juntar, limpiarMarcas, limpiarPropuesta, TIPOS_BLOQUE, TIPOS_FUENTE, type Accion, type Propuesta } from '../_shared/propuesta.ts'
+import { juntar, MAX_HOTELES, limpiarMarcas, limpiarPropuesta, TIPOS_BLOQUE, TIPOS_FUENTE, type Accion, type Propuesta } from '../_shared/propuesta.ts'
 import { FIN, IDS_FASE } from '../_shared/avance.ts'
 import { resumirPrevia } from '../_shared/novedades.ts'
-import { comprobarTodo, contexto, faltanBlogs, situar, type Horario } from '../_shared/ruta.ts'
+import { comprobarTodo, contexto, faltanBlogs, faltanHoteles, HOTELES, situar, type Horario } from '../_shared/ruta.ts'
 
 export interface Ctx { db: SupabaseClient; userId: string; token: string }
 type Args = Record<string, unknown>
@@ -1308,7 +1308,7 @@ export const TOOLS: Tool[] = [
       },
       bases: {
         type: 'array', maxItems: 20, description: 'Dónde se duerme, en orden. «hasta» es el día de salida. Con coordenadas en cada opción: los recorridos salen de ahí.',
-        items: obj({ lugar: { type: 'string', description: 'Ciudad y barrio.' }, desde: FECHA, hasta: FECHA, porque: { type: 'string', description: 'Por qué esa zona.' }, opciones: OPCIONES }, ['lugar', 'desde', 'hasta', 'opciones']),
+        items: obj({ lugar: { type: 'string', description: 'Ciudad y barrio.' }, desde: FECHA, hasta: FECHA, porque: { type: 'string', description: 'Por qué esa zona.' }, opciones: { ...OPCIONES, maxItems: MAX_HOTELES, description: `Entre ${HOTELES} y 8 alojamientos con sitio en esas fechas, de precios y estilos distintos. El primero es el recomendado. Al cambiar un sitio, mándalos todos.` } }, ['lugar', 'desde', 'hasta', 'opciones']),
       },
       transportes: {
         type: 'array', maxItems: 12, description: 'Vuelos, coche de alquiler y traslados largos entre los que elegir.',
@@ -1361,7 +1361,7 @@ export const TOOLS: Tool[] = [
       const quiereTerminar = a.terminada === true
       const horarios = await horariosDe(c, p)
       situar(p, horarios)
-      p.avisos = [...comprobarTodo(p, contexto(s.answers), horarios), ...faltanBlogs(p)]
+      p.avisos = [...comprobarTodo(p, contexto(s.answers), horarios), ...faltanBlogs(p), ...faltanHoteles(p, s.answers.reservado)]
       p.motivo_avisos = typeof a.motivo_avisos === 'string' ? a.motivo_avisos.trim().slice(0, 2000) : ''
       const graves = p.avisos.filter(x => x.nivel === 'grave')
       const falta = [
