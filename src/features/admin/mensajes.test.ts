@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { limpiarRespuestas, sinContacto } from '../../../supabase/functions/_shared/tripRequest'
-import { correoA, mensajeAceptar } from './mensajes'
+import { correoA, mensajeAceptar, mensajeOpinion } from './mensajes'
 
 const con = (x: object) => sinContacto(limpiarRespuestas({ destinoModo: 'sitio', destino: 'Japón', fechasModo: 'exactas', desde: '2027-04-03', hasta: '2027-04-15', adultos: 2, menores: [13], presupuestoTipo: 'total', presupuesto: 8500, dieta: 'celiaquía', consienteSalud: true, ...x }))
 
@@ -18,5 +18,14 @@ describe('mensaje al aceptar', () => {
   it('el correo conserva saltos y signos', () => {
     const u = new URL(correoA('a+b@example.com', 'Tu viaje: A & B', 'uno\ndos & tres'))
     expect([decodeURIComponent(u.pathname), u.searchParams.get('subject'), u.searchParams.get('body')]).toEqual(['a+b@example.com', 'Tu viaje: A & B', 'uno\r\ndos & tres'])
+  })
+})
+
+describe('mensaje a la vuelta', () => {
+  it('nombra el destino solo si lo conocemos y pide permiso', () => {
+    const t = mensajeOpinion({ nombre: 'Ana Ruiz', answers: con({}) })
+    for (const x of ['Hola, Ana:', 'el viaje a Japón?', 'Sin tu permiso no publicaremos nada']) expect(t).toContain(x)
+    expect(t).not.toMatch(/celia|Claude/i)
+    for (const x of [{ destino: 'algo de playa' }, { destinoModo: 'sorpresa', destino: '' }]) expect(mensajeOpinion({ nombre: 'Ana', answers: con(x) })).toContain('ido el viaje?')
   })
 })

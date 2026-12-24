@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { format } from 'date-fns'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ArrowLeft, Check, Compass, Copy, ExternalLink, HeartPulse, Inbox, ListChecks, Mail, MailWarning, MessageSquareText, Phone, Send, Trash2, Wallet, X, type LucideIcon } from 'lucide-react'
@@ -14,13 +15,14 @@ import { textoParaClaude } from '../../../supabase/functions/_shared/encargo'
 import { Avance } from './Avance'
 import { Cobro } from './Cobro'
 import { EscribirCliente } from './EscribirCliente'
-import { correoA } from './mensajes'
+import { MensajeCliente } from './MensajeCliente'
+import { correoA, mensajeOpinion } from './mensajes'
 import { PreciosReservas } from './PreciosReservas'
 import { TablaSkeleton } from './piezas'
 import { EnlaceCliente } from './propuesta/EnlaceCliente'
 import { FotoSitio } from './propuesta/Foto'
 import { euros } from './propuesta/formato'
-import { cobro, ESTADOS, FALTA, fechasCortas, fotoDestino, nochesDe } from './solicitudes'
+import { cobro, ESTADOS, FALTA, fechasCortas, finDe, fotoDestino, nochesDe } from './solicitudes'
 
 const VOLVER = { to: '/admin/solicitudes', label: 'Solicitudes' }
 
@@ -181,7 +183,8 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
   const cambiar = useUpdateRequest(s.id)
   const compartir = useShareTrip(s.trip_id ?? '')
   const { data: propuesta } = useProposal(s.id)
-  const [confirmar, setConfirmar] = useState(false)
+  const [confirmar, setConfirmar] = useState(false), [opinar, setOpinar] = useState(false)
+  const fin = finDe(s, viajes), vuelto = s.status === 'entregada' && !!fin && fin < format(new Date(), 'yyyy-MM-dd')
   // Solo los propios, los últimos creados primero: el de Claude acaba de nacer.
   const mios = (viajes ?? []).filter(v => v.user_id === user?.id).sort((a, b) => b.created_at.localeCompare(a.created_at))
   const hechos = [!!propuesta || !!s.trip_id, propuesta?.accion === 'crear' || !!s.trip_id, !!s.trip_id, s.status === 'entregada']
@@ -249,14 +252,19 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
                 {mios.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </Select>
             </Field>
-            {s.trip_id && <PreciosReservas key={s.trip_id} s={s} viaje={s.trip_id} />}
+            {s.trip_id && !vuelto && <PreciosReservas key={s.trip_id} s={s} viaje={s.trip_id} />}
           </PasoDe>
           <PasoDe n={4} titulo="Entrégalo" hecho={hechos[3]} toca={toca === 3}
             texto={hechos[3] ? 'El cliente está invitado. Puede verlo, no cambiarlo.' : s.trip_id ? 'Cuando esté revisado, invita al cliente. Podrá verlo, no cambiarlo.' : 'Le llegará una invitación por correo.'}>
             {s.trip_id && <Button variant={hechos[3] ? 'ghost' : 'outline'} size={hechos[3] ? 'sm' : 'md'} className={cn(hechos[3] && '-ml-3')} disabled={!s.correo} onClick={() => setConfirmar(true)}><Send aria-hidden="true" />{hechos[3] ? 'Volver a invitar' : 'Invitar al cliente'}</Button>}
           </PasoDe>
+          <PasoDe n={5} titulo="Pregúntale qué tal" hecho={false} toca={vuelto}
+            texto={vuelto ? 'Ya ha vuelto. Pídele su opinión y permiso para publicarla. Si te contesta, guárdala en las notas internas.' : `Cuando vuelva${fin ? `, el ${formatDate(fin, "d 'de' MMMM")}` : ''}, tendrás aquí un mensaje para pedirle su opinión.`}>
+            {vuelto && <Button variant="primary" onClick={() => setOpinar(true)}><MessageSquareText aria-hidden="true" />Ver el mensaje</Button>}
+          </PasoDe>
         </ol>
       </Card>
+      <MensajeCliente open={opinar} onOpenChange={setOpinar} titulo="Pídele su opinión" correo={s.correo} asunto="¿Qué tal el viaje?" preparado={mensajeOpinion(s)} />
       <Confirm
         open={confirmar} onOpenChange={setConfirmar} loading={compartir.isPending}
         title={`¿Invitar a ${s.nombre}?`}

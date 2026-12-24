@@ -35,3 +35,10 @@ export function cobro(s: Trato): { precio: number; mitades: [number, number]; to
   return { precio, mitades: [primera, precio - primera], toca, falta }
 }
 export const FALTA: Record<Hito, string> = { acepto: 'Espera a que te diga que sí', pago1: 'Falta la primera mitad', pago2: 'Falta la segunda mitad' }
+
+/** El último día del viaje: el del viaje enlazado o, si no hay, el que pidió. null = no se sabe. */
+export const finDe = (s: Pick<AdminRequestRow, 'answers' | 'trip_id'>, viajes: { id: string; end_date: string | null }[] | undefined) =>
+  viajes?.find(v => v.id === s.trip_id)?.end_date?.slice(0, 10) ?? (s.answers.fechasModo === 'exactas' ? s.answers.hasta : null)
+/** Cuántos días lleva el listado recordando que se pida la opinión: no sabe si ya se ha pedido. */
+export const DIAS_OPINION = 30
+export const reciente = (fin: string | null, hoy: string) => !!fin && fin < hoy && Date.parse(hoy) - Date.parse(fin) <= DIAS_OPINION * 86_400_000
