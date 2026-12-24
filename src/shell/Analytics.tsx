@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
+import { usePantalla } from '@/lib/analytics/pantalla'
 import { useAuthStore } from '@/store/authStore'
 
 // La analítica propia, lado cliente. No renderiza nada.
@@ -100,6 +101,8 @@ function enviar(cuerpo: object, beacon: boolean) {
 
 export function Analytics() {
   const { pathname } = useLocation()
+  // El formulario de viajes es una sola ruta: la pregunta se apunta como si fuera otra pantalla.
+  const parte = usePantalla(s => s.parte)
   // El token se lee del store en cada vista y NO se captura en el efecto: si
   // la sesión cambia (entrar, salir), la vista siguiente ya lleva el estado
   // nuevo sin necesidad de remontar nada.
@@ -109,7 +112,7 @@ export function Analytics() {
     // `location.pathname` y NUNCA `href`: /invite/<token> lleva un token que
     // da acceso a un viaje ajeno, y la query no puede acabar en la tabla. El
     // servidor lo vuelve a normalizar, pero la primera guarda va aquí.
-    const path = pathname || location.pathname
+    const path = (pathname || location.pathname) + (parte ? `/${parte}` : '')
     const id = crypto.randomUUID()
     const sid = idDeSesion()
     const origen = procedencia()
@@ -171,7 +174,7 @@ export function Analytics() {
       // Navegación interna: aquí sí da tiempo a que salga un fetch normal.
       cerrar(false)
     }
-  }, [pathname, token])
+  }, [pathname, parte, token])
 
   return null
 }

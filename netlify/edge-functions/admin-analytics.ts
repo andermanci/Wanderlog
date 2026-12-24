@@ -10,6 +10,7 @@
 // no bajar los datos en primer lugar es el diseño.)
 
 import { resumirVistas } from '../../src/lib/analytics/aggregate.ts'
+import { resumirEmbudo } from '../../src/lib/analytics/embudo.ts'
 import { usuarioDeToken } from '../lib/jwt.ts'
 import { readPageViews, esAdmin, hayBD } from '../lib/db.ts'
 
@@ -37,7 +38,7 @@ export default async function handler(req: Request): Promise<Response> {
 
   try {
     const { filas, truncado } = await readPageViews(dias)
-    return json(resumirVistas(filas, { dias, truncado }))
+    return json({ ...resumirVistas(filas, { dias, truncado }), embudo: resumirEmbudo(filas) })
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : 'error' }, 502)
   }

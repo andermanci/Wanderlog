@@ -10,6 +10,7 @@ import type {
 import { FIN, type Apunte } from '../../../supabase/functions/_shared/avance'
 import type { Accion, Marcas } from '../../../supabase/functions/_shared/propuesta'
 import type { Resumen } from '@/lib/analytics/aggregate'
+import type { Embudo } from '@/lib/analytics/embudo'
 
 // Todas las claves cuelgan de 'admin' y eso NO es cosmético: el persister de
 // App.tsx excluye ese prefijo de localStorage. Son datos de otras personas y
@@ -177,7 +178,7 @@ export function useAdminAnalytics(dias: number) {
     enabled: !!session,
     staleTime: 1000 * 60,
     retry: false,
-    queryFn: async (): Promise<Resumen> => {
+    queryFn: async (): Promise<Resumen & { embudo?: Embudo }> => {
       const res = await fetch(`/api/admin/analytics?dias=${dias}`, {
         headers: { Authorization: `Bearer ${session!.access_token}` },
         cache: 'no-store',
@@ -191,7 +192,7 @@ export function useAdminAnalytics(dias: number) {
       }
       const body = await res.json()
       if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`)
-      return body as Resumen
+      return body as Resumen & { embudo?: Embudo }
     },
   })
 }

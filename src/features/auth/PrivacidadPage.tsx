@@ -80,7 +80,8 @@ export function PrivacidadPage() {
               usan. Se guarda: la ruta (sin nada de lo que venga detrás de una
               interrogación), el país y la región, si entras desde móvil, ordenador o con
               la aplicación instalada, de qué web vienes, y cuánto tiempo estuvo la
-              pantalla a la vista.
+              pantalla a la vista. En el formulario de viajes a medida, también a qué
+              pregunta llegas y si lo envías, pero nunca lo que contestas.
             </p>
             <p className="text-foreground">
               No se guarda tu dirección IP, ni entera ni recortada. Tampoco tu ciudad, ni

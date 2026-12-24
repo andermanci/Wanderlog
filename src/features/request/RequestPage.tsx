@@ -4,6 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, Clock, Send } from 'lucide-react'
 import { Button, IconButton, Notice } from '@/design'
 import { FALLBACK_COVERS } from '@/lib/coverFallbacks'
 import { MARCA } from '@/lib/marca'
+import { useParteVista } from '@/lib/analytics/pantalla'
 import { useColorBarra } from '@/lib/colorBarra'
 import { cn } from '@/lib/utils'
 import { useSiempreClaro } from '@/store/a11yStore'
@@ -66,6 +67,9 @@ export function RequestPage() {
   const pendiente = PASOS.findIndex(p => falta(p, r, hoy) !== null)
   const indice = pendiente >= 0 ? Math.min(pedido, pendiente) : pedido
   const momento: Momento = enviada ? 'enviada' : indice < 0 ? 'portada' : PASOS[indice]
+
+  // Se mide a qué pregunta llega cada visita, nunca lo que contesta. Lo que no se envía de verdad no cuenta como enviado.
+  useParteVista(momento === 'portada' ? null : momento === 'enviada' && enviada?.prueba ? 'contacto' : momento)
 
   // Si la dirección pedía un paso más avanzado, se corrige: si no, al contestar
   // lo que faltaba se saltarían de golpe las preguntas de en medio.

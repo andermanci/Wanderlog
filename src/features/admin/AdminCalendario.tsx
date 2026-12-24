@@ -20,14 +20,14 @@ const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', '
 const plural = (n: number) => `${n} ${n === 1 ? 'viaje' : 'viajes'}`
 
 /** Lista o calendario: son dos vistas de las mismas solicitudes. */
-export function VistaSolicitudes({ vista }: { vista: 'lista' | 'calendario' }) {
+export function VistaSolicitudes({ vista }: { vista: 'lista' | 'calendario' | 'captacion' }) {
   const ir = useNavigate()
   return (
     <Segmented
       label="Cómo ver las solicitudes"
       value={vista}
-      onChange={v => ir(v === 'lista' ? '/admin/solicitudes' : '/admin/solicitudes/calendario')}
-      options={[{ value: 'lista', label: 'Lista' }, { value: 'calendario', label: 'Calendario' }]}
+      onChange={v => ir(v === 'lista' ? '/admin/solicitudes' : `/admin/solicitudes/${v}`)}
+      options={[{ value: 'lista', label: 'Lista' }, { value: 'calendario', label: 'Calendario' }, { value: 'captacion', label: 'Captación' }]}
     />
   )
 }
