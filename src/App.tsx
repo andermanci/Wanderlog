@@ -29,6 +29,8 @@ import { AuthCallback } from '@/features/auth/AuthCallback'
 const page = <T extends Record<string, unknown>, K extends keyof T>(load: () => Promise<T>, name: K) =>
   lazy(() => load().then(m => ({ default: m[name] as React.ComponentType })))
 
+// Solo en local hasta que estén revisadas (src/lib/condiciones.ts): sin publicar no llegan ni al paquete.
+const CondicionesPage = __CONDICIONES__ || import.meta.env.DEV ? page(() => import('@/features/request/CondicionesPage'), 'CondicionesPage') : null
 const PrivacidadPage = page(() => import('@/features/auth/PrivacidadPage'), 'PrivacidadPage')
 const InvitePage = page(() => import('@/features/auth/InvitePage'), 'InvitePage')
 const RequestPage = page(() => import('@/features/request/RequestPage'), 'RequestPage')
@@ -196,6 +198,7 @@ export default function App() {
           {/* Pública: a quien todavía no tiene cuenta también se le mide en la
               pantalla de acceso y en las invitaciones. */}
           <Route path="/privacidad" element={<PrivacidadPage />} />
+          {CondicionesPage && <Route path="/condiciones" element={<CondicionesPage />} />}
 
           {/* Protegidas */}
           <Route element={<ProtectedRoute />}>

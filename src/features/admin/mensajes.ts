@@ -14,19 +14,21 @@ export const correoA = (correo: string, asunto: string, cuerpo = '') =>
  * El derecho a echarse atrás (arts. 97, 98.8, 102 y 108 de la ley de consumidores). Sin esta información el plazo
  * pasa a doce meses, y sin la frase del cliente no se puede cobrar nada de lo hecho si desiste.
  */
-const desistir = (viaje: string) => `
+const desistir = (viaje: string, condiciones?: string) => `
 
 Tu derecho a echarte atrás:
 Tienes 14 días naturales desde que nos digas que sí para desistir, sin dar motivos. Basta con que nos lo escribas antes de que acaben, por ejemplo así: «Desisto del contrato para preparar mi viaje (${viaje}), encargado el [fecha]», con tu nombre, tu domicilio y la fecha. Te devolveremos lo que corresponda en un máximo de 14 días, por el mismo medio con el que pagaste.
 
 Normalmente esperamos a que pase ese plazo para empezar. Si prefieres que empecemos ya, copia esta frase en tu respuesta:
 
-«Sí, quiero el viaje. Os pido que empecéis sin esperar a que pasen los 14 días. Sé que, si desisto después, pagaré la parte del trabajo que ya esté hecha, y que cuando me entreguéis el viaje completo ya no podré desistir.»
+«Sí, quiero el viaje${condiciones ? ' y acepto las condiciones' : ''}. Os pido que empecéis sin esperar a que pasen los 14 días. Sé que, si desisto después, pagaré la parte del trabajo que ya esté hecha, y que cuando me entreguéis el viaje completo ya no podré desistir.»
 
-La propuesta entregada cuenta como la mitad del trabajo.`
+La propuesta entregada cuenta como la mitad del trabajo.${condiciones ? `
 
-/** Al aceptar: qué hemos entendido, cuánto cuesta y cómo sigue. Sin plazos: no nos comprometemos a ninguno. */
-export function mensajeAceptar(s: Pick<AdminRequest, 'nombre' | 'answers'>, precio: number): string {
+Las condiciones completas están aquí: ${condiciones}` : ''}`
+
+/** Al aceptar: qué hemos entendido, cuánto cuesta y cómo sigue. `condiciones` es su dirección, si están publicadas. Sin plazos: no nos comprometemos a ninguno. */
+export function mensajeAceptar(s: Pick<AdminRequest, 'nombre' | 'answers'>, precio: number, condiciones?: string): string {
   const r = s.answers, gratis = precio === 0
   return `${saludo(s.nombre)}
 
@@ -42,7 +44,7 @@ ${gratis ? 'Esta vez no te cobramos por prepararlo.' : `Prepararlo cuesta ${euro
 Cómo seguimos:
 1. Si te encaja, contéstanos que sí${gratis ? ' y empezamos' : ' y te decimos cómo pagar la primera mitad'}.
 2. Te mandamos una propuesta con la ruta, los hoteles y los precios. Eliges lo que más te guste y nos dices qué cambiarías. Cada ronda es una lista con todos los cambios que quieras, así que mejor júntalos. Si después hicieran falta más, lo hablaríamos antes contigo.
-3. Con lo que elijas, cerramos el viaje${gratis ? ' y te lo entregamos' : '. La otra mitad la pagas cuando te lo entreguemos'}.${gratis ? '' : desistir(textoDestino(r))}
+3. Con lo que elijas, cerramos el viaje${gratis ? ' y te lo entregamos' : '. La otra mitad la pagas cuando te lo entreguemos'}.${gratis ? '' : desistir(textoDestino(r), condiciones)}
 
 Si algo no es así o tienes dudas, contéstanos y lo vemos.${gratis ? '' : ' Hasta que nos digas que sí, no pagas nada.'}`
 }

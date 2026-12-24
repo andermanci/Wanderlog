@@ -12,6 +12,7 @@ import { Contador } from '@/features/request/piezas'
 import { destinoPorNombre } from '@/features/request/destinos'
 import { SinEscena } from '@/features/request/escena/SinEscena'
 import { ESPACIO, colorArriba, type EstadoEscena } from '@/features/request/escena/tipos'
+import { PUBLICADAS } from '@/lib/condiciones'
 import { useTarifa } from '@/lib/queries/tarifa'
 import { precioViaje, RONDAS } from '../../../supabase/functions/_shared/tarifa'
 // Imágenes sacadas de la propia escena 3D y de la app con un viaje de ejemplo.
@@ -239,6 +240,7 @@ export function LandingPage() {
           <div className="-mx-3 flex flex-wrap">
             <Link to="/login" className="inline-flex h-11 items-center px-3 hover:text-foreground">Entrar</Link>
             <Link to="/privacidad" className="inline-flex h-11 items-center px-3 hover:text-foreground">Privacidad</Link>
+            {PUBLICADAS && <Link to="/condiciones" className="inline-flex h-11 items-center px-3 hover:text-foreground">Condiciones</Link>}
           </div>
         </div>
       </footer>

@@ -51,6 +51,7 @@ const NO_RECORDAR = [
   /^\/invite\//,
   /^\/import\//,
   /^\/privacidad/,
+  /^\/condiciones/,
   /^\/solicitar/,
   /^\/propuesta\//,
   /^\/admin/,

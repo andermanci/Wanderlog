@@ -3,8 +3,11 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { PUBLICADAS } from './src/lib/condiciones'
 
 export default defineConfig({
+  // Como constante, para que el borrador de las condiciones ni siquiera entre en el paquete.
+  define: { __CONDICIONES__: JSON.stringify(PUBLICADAS) },
   plugins: [
     react(),
     tailwindcss(),
