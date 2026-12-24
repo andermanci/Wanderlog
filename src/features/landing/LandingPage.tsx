@@ -13,7 +13,7 @@ import { destinoPorNombre } from '@/features/request/destinos'
 import { SinEscena } from '@/features/request/escena/SinEscena'
 import { ESPACIO, colorArriba, type EstadoEscena } from '@/features/request/escena/tipos'
 import { useTarifa } from '@/lib/queries/tarifa'
-import { precioViaje } from '../../../supabase/functions/_shared/tarifa'
+import { precioViaje, RONDAS } from '../../../supabase/functions/_shared/tarifa'
 // Imágenes sacadas de la propia escena 3D y de la app con un viaje de ejemplo.
 import globoFijo from '@/assets/portada/portada-globo.webp'
 import islaDia from '@/assets/portada/portada-isla-dia.webp'
@@ -301,6 +301,7 @@ function Precio() {
           </p>
           <ul className="mt-7 space-y-3 leading-relaxed">
             <li className="flex gap-3"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />Primero te confirmamos el precio. Solo empezamos si te encaja.</li>
+            <li className="flex gap-3"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />Incluye {RONDAS === 2 ? 'dos' : RONDAS} rondas de cambios: en cada una nos mandas una lista con todo lo que cambiarías de la propuesta.</li>
             <li className="flex gap-3"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />Incluye las audioguías de las visitas principales.</li>
             <li className="flex gap-3"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />Lo tenemos en cuenta dentro del presupuesto que nos digas.</li>
             <li className="flex gap-3"><X aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted-foreground" />No incluye los vuelos, el alojamiento ni las entradas: los pagas tú a cada empresa.</li>
