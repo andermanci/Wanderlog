@@ -1124,6 +1124,10 @@ export type Database = {
         Args: { p_id: string; p_status?: RequestStatus; p_notas?: string; p_trip?: string }
         Returns: undefined
       }
+      admin_time: { Args: { p_request: string }; Returns: ApunteTiempo[] }
+      admin_time_totals: { Args: Record<string, never>; Returns: { request_id: string; minutos: number }[] }
+      admin_time_log: { Args: { p_request: string; p_fase: FaseTiempo; p_minutos: number }; Returns: undefined }
+      admin_time_delete: { Args: { p_id: number }; Returns: undefined }
       tarifa_actual: { Args: Record<string, never>; Returns: unknown }
       admin_pricing_update: {
         Args: { p_por_dia: number; p_minimo: number; p_personas: number; p_persona_extra: number }
@@ -1344,6 +1348,15 @@ export interface AdminRequestRow {
   pidio_ya: boolean | null
   /** La del día en que llegó. Se lee con leerTarifa. */
   tarifa: unknown
+}
+
+/** En qué se va el tiempo de una solicitud (078). */
+export type FaseTiempo = 'preparar' | 'revisar' | 'cliente' | 'cambios'
+export interface ApunteTiempo {
+  id: number
+  fase: FaseTiempo
+  minutos: number
+  created_at: string
 }
 
 /** En qué punto está una solicitud aceptada: su última propuesta, la respuesta del cliente y el viaje (077). */

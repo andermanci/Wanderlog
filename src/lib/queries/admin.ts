@@ -6,7 +6,7 @@ import { useAuthStore } from '@/store/authStore'
 import type {
   AdminItineraryRow, AdminMetrics, AdminTripOverview, AdminTripRow,
   AdminUserRow, AdminUserTripRow, AdminEvents, DeleteUserPreviewRow,
-  AdminProposal, AdminRequest, AdminRequestRow, Hito, ProposalLink, RequestStatus, RequestSignals } from '@/types/database'
+  AdminProposal, AdminRequest, AdminRequestRow, Hito, ProposalLink, RequestStatus, ApunteTiempo, FaseTiempo, RequestSignals } from '@/types/database'
 import { FIN, type Apunte } from '../../../supabase/functions/_shared/avance'
 import type { Accion, Marcas } from '../../../supabase/functions/_shared/propuesta'
 import type { Resumen } from '@/lib/analytics/aggregate'
@@ -32,6 +32,7 @@ export const adminKeys = {
   solicitudes: (estado: string, page: number) => [...adminKeys.all, 'solicitudes', estado, page] as const,
   solicitudesNuevas: () => [...adminKeys.all, 'solicitudesNuevas'] as const,
   solicitudesTodas: () => [...adminKeys.all, 'solicitudesTodas'] as const,
+  tiempos: () => [...adminKeys.all, 'tiempos'] as const,
   senales: () => [...adminKeys.all, 'senales'] as const,
   solicitud: (id: string) => [...adminKeys.all, 'solicitud', id] as const,
   propuesta: (id: string) => [...adminKeys.all, 'propuesta', id] as const,
@@ -429,6 +430,47 @@ export function useDeal(id: string) {
     },
   })
 }
+
+/** El tiempo apuntado en una solicitud, lo último primero. */
+export function useTime(id: string) {
+  return useQuery({
+    queryKey: [...adminKeys.solicitud(id), 'tiempo'],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_time', { p_request: id })
+      if (error) throw error
+      return data as ApunteTiempo[]
+    },
+  })
+}
+
+/** Los minutos de cada solicitud, por id. */
+export function useTimeTotals() {
+  return useQuery({
+    queryKey: adminKeys.tiempos(), ...AL_DIA,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_time_totals', {})
+      if (error) throw error
+      return new Map((data as { request_id: string; minutos: number }[]).map(x => [x.request_id, x.minutos]))
+    },
+  })
+}
+
+function useCambiarTiempo<T>(id: string, pedir: (x: T) => PromiseLike<{ error: unknown }>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (x: T) => {
+      const { error } = await pedir(x)
+      if (error) throw error
+    },
+    onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: [...adminKeys.solicitud(id), 'tiempo'] }),
+      qc.invalidateQueries({ queryKey: adminKeys.tiempos() }),
+    ]),
+    onError: (e: unknown) => { toast.error((e as { message?: string } | null)?.message || 'No se ha podido guardar') },
+  })
+}
+export const useLogTime = (id: string) => useCambiarTiempo(id, (x: { p_fase: FaseTiempo; p_minutos: number }) => supabase.rpc('admin_time_log', { p_request: id, ...x }))
+export const useDeleteTime = (id: string) => useCambiarTiempo(id, (p_id: number) => supabase.rpc('admin_time_delete', { p_id }))
 
 export function useDeleteRequest(id: string) {
   const qc = useQueryClient()

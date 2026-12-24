@@ -21,6 +21,7 @@ import { correoA, mensajeOpinion } from './mensajes'
 import { PidioYa } from './PidioYa'
 import { PreciosReservas } from './PreciosReservas'
 import { TablaSkeleton } from './piezas'
+import { VuestroTiempo } from './VuestroTiempo'
 import { EnlaceCliente } from './propuesta/EnlaceCliente'
 import { FotoSitio } from './propuesta/Foto'
 import { euros } from './propuesta/formato'
@@ -139,6 +140,7 @@ function Detalle({ s }: { s: AdminRequest }) {
             {activa && s.status !== 'entregada' && <Button variant="outline" size="sm" className="mt-3" onClick={() => setEscribir(true)}><MessageSquareText aria-hidden="true" />Mensaje con el precio</Button>}
           </Card>
           <Cobro s={s} />
+          {activa && <VuestroTiempo s={s} />}
           <Card className="space-y-3">
             <div><label htmlFor="notas" className="title-card">Notas internas</label><p className="text-sm text-muted-foreground">Solo se ven aquí. No se pasan a Claude.</p></div>
             <Textarea id="notas" maxLength={5000} value={notas} onChange={e => setNotas(e.target.value)} placeholder="Lo que habéis hablado, cómo paga, qué recordar…" />

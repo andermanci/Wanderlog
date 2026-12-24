@@ -3,7 +3,7 @@ import { es } from 'date-fns/locale'
 import { Link } from 'react-router-dom'
 import { CalendarDays, ChevronRight, CircleCheck, Clock, Compass } from 'lucide-react'
 import { Button, Card, Empty, Notice, Page, Section, Skeleton, Stack } from '@/design'
-import { useAllRequests, useSignals } from '@/lib/queries/admin'
+import { useAllRequests, useSignals, useTimeTotals } from '@/lib/queries/admin'
 import { cn } from '@/lib/utils'
 import type { AdminRequestRow } from '@/types/database'
 import { textoDestino } from '../../../supabase/functions/_shared/tripRequest'
@@ -11,6 +11,7 @@ import { dinero, tarea, type Tarea } from './hoy'
 import { euros } from './propuesta/formato'
 import { FotoSitio } from './propuesta/Foto'
 import { fotoDestino } from './solicitudes'
+import { mediaHora } from './tiempo'
 
 type Fila = { s: AdminRequestRow; t: Tarea }
 
@@ -76,7 +77,7 @@ const Lista = ({ filas }: { filas: Fila[] }) => (
 )
 
 function Dinero({ filas, faltan, ahora }: { filas: AdminRequestRow[]; faltan: boolean; ahora: Date }) {
-  const d = dinero(filas, ahora)
+  const d = dinero(filas, ahora), { data: tiempos } = useTimeTotals(), h = tiempos && mediaHora(filas, tiempos)
   return (
     <Section title="El dinero">
       <Card>
@@ -85,6 +86,7 @@ function Dinero({ filas, faltan, ahora }: { filas: AdminRequestRow[]; faltan: bo
         <dl className="mt-5 space-y-2 border-t border-border pt-4 text-[0.9375rem] tabular-nums">
           <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Pendiente de cobrar</dt><dd className="font-medium">{euros(d.pendiente)}</dd></div>
           {d.medio !== null && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Precio medio, {d.viajes} {d.viajes === 1 ? 'viaje' : 'viajes'}</dt><dd className="font-medium">{euros(d.medio)}</dd></div>}
+          {h && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Sale la hora, {h.viajes} {h.viajes === 1 ? 'entregado' : 'entregados'}</dt><dd className="font-medium">{euros(h.hora)}</dd></div>}
         </dl>
         <p className="mt-4 text-xs text-muted-foreground">Sale de lo que apuntas en cada ficha. No cuenta devoluciones{faltan ? ' y solo mira las 200 últimas solicitudes' : ''}.</p>
       </Card>
