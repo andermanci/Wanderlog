@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { limpiarRespuestas, sinContacto } from '../../../supabase/functions/_shared/tripRequest'
-import { cobro, finDe, precioValido, reciente } from './solicitudes'
+import { cobro, esperaHasta, finDe, precioValido, reciente } from './solicitudes'
 
 const answers = sinContacto(limpiarRespuestas({ destinoModo: 'sitio', destino: 'Japón', fechasModo: 'exactas', desde: '2027-04-03', hasta: '2027-04-15', adultos: 2, menores: [] }))
 const con = (x: object) => cobro({ answers, status: 'aceptada', trip_id: null, tarifa: null, precio: null, acepto_at: null, pago1_at: null, pago2_at: null, ...x })
@@ -22,6 +22,18 @@ describe('cobro', () => {
     expect(con({ ...si, status: 'descartada' }).falta).toBeNull()
   })
   it('precio escrito', () => { expect(['228', '0', '', '1.200', '-5', '20001'].map(precioValido)).toEqual([228, 0, null, null, null, null]) })
+})
+
+describe('los 14 días', () => {
+  const con = (x: object, hoy = '2026-12-24') => esperaHasta({ answers, status: 'aceptada', trip_id: null, tarifa: null, precio: 455, acepto_at: '2026-12-24T10:00:00Z', pago1_at: null, pago2_at: null, pidio_ya: false, ...x }, hoy)
+  it('se empieza cuando ha terminado el último día', () => {
+    expect(con({})).toBe('2027-01-08')
+    expect(con({ pidio_ya: null, pago1_at: 'x' }, '2027-01-07')).toBe('2027-01-08')
+    expect(con({}, '2027-01-08')).toBeNull()
+  })
+  it('no se espera si lo pidió, si no se cobra o si ya hay viaje', () => {
+    for (const x of [{ pidio_ya: true }, { precio: 0 }, { trip_id: 'x' }, { acepto_at: null }, { status: 'descartada' }]) expect(con(x)).toBeNull()
+  })
 })
 
 describe('a la vuelta', () => {

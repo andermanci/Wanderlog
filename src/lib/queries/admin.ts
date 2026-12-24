@@ -390,7 +390,7 @@ export function useUpdateRequest(id: string) {
 export function useDeal(id: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (cambio: { p_precio?: number; p_hito?: Hito; p_hecho?: boolean }) => {
+    mutationFn: async (cambio: { p_precio?: number; p_hito?: Hito; p_hecho?: boolean; p_ya?: boolean }) => {
       const { error } = await supabase.rpc('admin_request_deal', { p_id: id, ...cambio })
       if (error) throw error
     },

@@ -53,7 +53,7 @@ export function PrivacidadPage() {
               para preparar tu propuesta y tu viaje, y para contestarte. Lo lee quien
               administra {MARCA}, que además recibe un aviso por correo con el destino, las
               fechas, el grupo, el presupuesto y tu contacto. Si sigues adelante, apuntamos también
-              el precio acordado y cuándo pagas, sin datos de tu banco ni de tu tarjeta.
+              el precio acordado, si nos pides empezar antes y cuándo pagas, sin datos de tu banco ni de tu tarjeta.
             </p>
             <p>
               <strong>Alergias, dietas y movilidad</strong> pueden ser datos de salud: solo se

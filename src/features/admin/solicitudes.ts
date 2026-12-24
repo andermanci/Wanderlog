@@ -1,3 +1,4 @@
+import { addDays, format, parseISO } from 'date-fns'
 import type { Tone } from '@/design'
 import { destinoPorNombre } from '@/features/request/destinos'
 import type { AdminRequestRow, Hito, RequestStatus } from '@/types/database'
@@ -35,6 +36,16 @@ export function cobro(s: Trato): { precio: number; mitades: [number, number]; to
   return { precio, mitades: [primera, precio - primera], toca, falta }
 }
 export const FALTA: Record<Hito, string> = { acepto: 'Espera a que te diga que sí', pago1: 'Falta la primera mitad', pago2: 'Falta la segunda mitad' }
+
+/**
+ * El día en que se puede empezar, si el cliente no pidió hacerlo ya y aún está a tiempo de echarse atrás. null = no hay que esperar.
+ * Los 14 días naturales se cuentan desde el siguiente al del sí, así que se empieza cuando el último ha terminado.
+ */
+export function esperaHasta(s: Trato & Pick<AdminRequestRow, 'pidio_ya'>, hoy: string): string | null {
+  if (!s.acepto_at || s.pidio_ya || s.status !== 'aceptada' || s.trip_id || !cobro(s).precio) return null
+  const dia = format(addDays(parseISO(s.acepto_at), 15), 'yyyy-MM-dd')
+  return dia > hoy ? dia : null
+}
 
 /** El último día del viaje: el del viaje enlazado o, si no hay, el que pidió. null = no se sabe. */
 export const finDe = (s: Pick<AdminRequestRow, 'answers' | 'trip_id'>, viajes: { id: string; end_date: string | null }[] | undefined) =>

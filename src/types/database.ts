@@ -1129,7 +1129,7 @@ export type Database = {
         Returns: undefined
       }
       admin_request_deal: {
-        Args: { p_id: string; p_precio?: number; p_hito?: Hito; p_hecho?: boolean }
+        Args: { p_id: string; p_precio?: number; p_hito?: Hito; p_hecho?: boolean; p_ya?: boolean }
         Returns: undefined
       }
       admin_request_delete: {
@@ -1339,6 +1339,8 @@ export interface AdminRequestRow {
   acepto_at: string | null
   pago1_at: string | null
   pago2_at: string | null
+  /** Pidió empezar sin esperar a los 14 días. null = no consta. */
+  pidio_ya: boolean | null
   /** La del día en que llegó. Se lee con leerTarifa. */
   tarifa: unknown
 }
@@ -1363,6 +1365,8 @@ export interface AdminRequest {
   acepto_at: string | null
   pago1_at: string | null
   pago2_at: string | null
+  /** Pidió empezar sin esperar a los 14 días. null = no consta. */
+  pidio_ya: boolean | null
   /** La del día en que llegó. Se lee con leerTarifa. */
   tarifa: unknown
 }
