@@ -36,7 +36,7 @@ export function AdminAuditPage() {
   const total = data?.total ?? 0
 
   return (
-    <Page title="Auditoría" subtitle="Todo lo que se hace desde este panel queda escrito aquí." width="wide">
+    <Page back={{ to: '/admin/plataforma', label: 'Plataforma' }} title="Auditoría" subtitle="Todo lo que se hace desde este panel queda escrito aquí." width="wide">
       {isLoading ? (
         <TablaSkeleton filas={5} />
       ) : !data?.filas.length ? (

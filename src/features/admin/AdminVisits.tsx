@@ -44,6 +44,7 @@ export function AdminVisitsPage() {
 
   return (
     <Page
+      back={{ to: '/admin/plataforma', label: 'Plataforma' }}
       title="Visitas"
       subtitle="Sin cookies y sin guardar la IP. Los datos se borran solos a los 90 días."
       actions={

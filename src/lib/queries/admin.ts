@@ -6,8 +6,7 @@ import { useAuthStore } from '@/store/authStore'
 import type {
   AdminItineraryRow, AdminMetrics, AdminTripOverview, AdminTripRow,
   AdminUserRow, AdminUserTripRow, AdminEvents, DeleteUserPreviewRow,
-  AdminProposal, AdminRequest, AdminRequestRow, Hito, ProposalLink, RequestStatus,
-} from '@/types/database'
+  AdminProposal, AdminRequest, AdminRequestRow, Hito, ProposalLink, RequestStatus, RequestSignals } from '@/types/database'
 import { FIN, type Apunte } from '../../../supabase/functions/_shared/avance'
 import type { Accion, Marcas } from '../../../supabase/functions/_shared/propuesta'
 import type { Resumen } from '@/lib/analytics/aggregate'
@@ -32,6 +31,8 @@ export const adminKeys = {
   eventos: (dias: number) => [...adminKeys.all, 'eventos', dias] as const,
   solicitudes: (estado: string, page: number) => [...adminKeys.all, 'solicitudes', estado, page] as const,
   solicitudesNuevas: () => [...adminKeys.all, 'solicitudesNuevas'] as const,
+  solicitudesTodas: () => [...adminKeys.all, 'solicitudesTodas'] as const,
+  senales: () => [...adminKeys.all, 'senales'] as const,
   solicitud: (id: string) => [...adminKeys.all, 'solicitud', id] as const,
   propuesta: (id: string) => [...adminKeys.all, 'propuesta', id] as const,
   previoBorrado: (userId: string) => [...adminKeys.all, 'previoBorrado', userId] as const,
@@ -344,6 +345,34 @@ export function useAdminRequests(estado: RequestStatus | '', page: number) {
       if (error) throw error
       const filas = (data ?? []) as AdminRequestRow[]
       return { filas, total: filas[0]?.total_count ?? 0 }
+    },
+  })
+}
+
+// Se vuelve del correo o del chat de Claude esperando ver lo último.
+const AL_DIA = { staleTime: 0, refetchOnWindowFocus: 'always' } as const
+
+/** Las 200 últimas (el tope de la función), para la portada del panel. */
+export function useAllRequests() {
+  return useQuery({
+    queryKey: adminKeys.solicitudesTodas(), ...AL_DIA,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_requests', { p_limit: 200 })
+      if (error) throw error
+      const filas = data as AdminRequestRow[]
+      return { filas, total: filas[0]?.total_count ?? 0 }
+    },
+  })
+}
+
+/** En qué punto está cada una, por id. */
+export function useSignals() {
+  return useQuery({
+    queryKey: adminKeys.senales(), ...AL_DIA,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_request_signals', {})
+      if (error) throw error
+      return new Map((data as RequestSignals[]).map(x => [x.request_id, x]))
     },
   })
 }

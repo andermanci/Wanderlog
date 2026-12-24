@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ArrowLeft, Shield } from 'lucide-react'
 import { Badge, Button } from '@/design'
 import { useNewRequests } from '@/lib/queries/admin'
@@ -8,19 +8,18 @@ import { cn } from '@/lib/utils'
 // viajes, el «+», el buscador y la cartera; el panel no necesita nada de eso y
 // no debe cargarlo. Sigue dentro de ProtectedRoute, porque hace falta sesión.
 
+// Lo técnico se consulta de tarde en tarde: cuelga de Plataforma.
+const DE_PLATAFORMA = /^\/admin\/(plataforma|usuarios|viajes|visitas|eventos|auditoria)/
 const SECCIONES = [
-  { to: '/admin', label: 'Resumen', end: true },
+  { to: '/admin', label: 'Hoy', end: true },
   { to: '/admin/solicitudes', label: 'Solicitudes' },
   { to: '/admin/precios', label: 'Precios' },
-  { to: '/admin/usuarios', label: 'Usuarios' },
-  { to: '/admin/viajes', label: 'Viajes' },
-  { to: '/admin/visitas', label: 'Visitas' },
-  { to: '/admin/eventos', label: 'Eventos' },
-  { to: '/admin/auditoria', label: 'Auditoría' },
+  { to: '/admin/plataforma', label: 'Plataforma' },
 ]
 
 export function AdminLayout() {
   const { data: nuevas = 0 } = useNewRequests()
+  const enPlataforma = DE_PLATAFORMA.test(useLocation().pathname)
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <header data-shell className="bar-glass sticky top-0 z-30 border-b border-border pt-safe">
@@ -40,8 +39,6 @@ export function AdminLayout() {
             </Button>
           </div>
 
-          {/* Scroll horizontal en móvil: ocho secciones no caben, y partirlas
-              en dos filas descoloca la cabecera al cambiar de pestaña. */}
           <nav className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label="Secciones de administración">
             {SECCIONES.map(({ to, label, end }) => (
               <NavLink
@@ -50,7 +47,7 @@ export function AdminLayout() {
                 end={end}
                 className={({ isActive }) => cn(
                   'inline-flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3 text-sm transition-colors',
-                  isActive
+                  isActive || (to === '/admin/plataforma' && enPlataforma)
                     ? 'border-primary font-semibold text-accent-foreground'
                     : 'border-transparent font-medium text-muted-foreground hover:text-foreground',
                 )}

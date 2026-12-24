@@ -19,7 +19,7 @@ export function AdminUsersPage() {
   }
 
   return (
-    <Page title="Usuarios" subtitle="Todas las personas registradas en Wanderlog." width="wide">
+    <Page back={{ to: '/admin/plataforma', label: 'Plataforma' }} title="Usuarios" subtitle="Todas las personas registradas en Wanderlog." width="wide">
       <Buscador valor={q} onChange={buscar} placeholder="Buscar por correo o nombre…" />
 
       {isLoading ? (

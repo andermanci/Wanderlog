@@ -56,6 +56,7 @@ const SettingsPage = page(() => import('@/features/settings/SettingsPage'), 'Set
 
 // Panel de administración: otra aplicación dentro de esta, con layout propio.
 const AdminLayout = page(() => import('@/features/admin/AdminLayout'), 'AdminLayout')
+const AdminHoyPage = page(() => import('@/features/admin/AdminHoy'), 'AdminHoyPage')
 const AdminOverviewPage = page(() => import('@/features/admin/AdminOverview'), 'AdminOverviewPage')
 const AdminUsersPage = page(() => import('@/features/admin/AdminUsers'), 'AdminUsersPage')
 const AdminUserDetailPage = page(() => import('@/features/admin/AdminUserDetail'), 'AdminUserDetailPage')
@@ -210,7 +211,8 @@ export default function App() {
               {/* A pantalla completa: el mapa de fondo y las decisiones, una a una. */}
               <Route path="/admin/solicitudes/:requestId/propuesta" element={<ProposalPage />} />
               <Route path="/admin" element={<AdminLayout />}>
-                <Route index element={<AdminOverviewPage />} />
+                <Route index element={<AdminHoyPage />} />
+                <Route path="plataforma" element={<AdminOverviewPage />} />
                 <Route path="solicitudes" element={<AdminRequestsPage />} />
                 <Route path="solicitudes/:requestId" element={<AdminRequestDetailPage />} />
                 <Route path="usuarios" element={<AdminUsersPage />} />

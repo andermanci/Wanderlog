@@ -18,7 +18,7 @@ export function AdminTripsPage() {
   }
 
   return (
-    <Page title="Viajes" subtitle="Todos los viajes de la plataforma." width="wide">
+    <Page back={{ to: '/admin/plataforma', label: 'Plataforma' }} title="Viajes" subtitle="Todos los viajes de la plataforma." width="wide">
       <Buscador valor={q} onChange={buscar} placeholder="Buscar por nombre, destino o correo…" />
 
       {isLoading ? (

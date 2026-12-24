@@ -1115,6 +1115,7 @@ export type Database = {
         Args: { p_status?: string | null; p_limit?: number; p_offset?: number }
         Returns: AdminRequestRow[]
       }
+      admin_request_signals: { Args: Record<string, never>; Returns: RequestSignals[] }
       admin_request: {
         Args: { p_id: string }
         Returns: AdminRequest[]
@@ -1343,6 +1344,21 @@ export interface AdminRequestRow {
   pidio_ya: boolean | null
   /** La del día en que llegó. Se lee con leerTarifa. */
   tarifa: unknown
+}
+
+/** En qué punto está una solicitud aceptada: su última propuesta, la respuesta del cliente y el viaje (077). */
+export interface RequestSignals {
+  request_id: string
+  propuesta_at: string | null
+  /** null con propuesta_at = Claude la está preparando. */
+  lista_at: string | null
+  accion: 'crear' | 'rehacer' | null
+  compartida: boolean
+  /** Contestó y todavía no se ha pasado a la selección. */
+  contesto_at: string | null
+  avance_at: string | null
+  inicio: string | null
+  fin: string | null
 }
 
 export interface AdminRequest {

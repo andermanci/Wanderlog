@@ -20,11 +20,19 @@ export function AdminOverviewPage() {
 
   return (
     <Page
-      title="Resumen"
-      subtitle="Las cifras de la plataforma. Los «nuevos» son de los últimos 30 días."
+      title="Plataforma"
+      subtitle="Cómo va la app por dentro. Los «nuevos» son de los últimos 30 días."
       width="wide"
     >
       <Stack>
+        <Section title="Qué puedes mirar">
+          <RowList>
+            {ATAJOS.map(({ to, icon, titulo, texto }) => (
+              <Row key={to} to={to} icon={icon} title={titulo} subtitle={texto} chevron />
+            ))}
+          </RowList>
+        </Section>
+
         {isLoading || !m ? (
           <TablaSkeleton filas={2} />
         ) : (
@@ -73,14 +81,6 @@ export function AdminOverviewPage() {
             </div>
           </>
         )}
-
-        <Section title="Secciones del panel">
-          <RowList>
-            {ATAJOS.map(({ to, icon, titulo, texto }) => (
-              <Row key={to} to={to} icon={icon} title={titulo} subtitle={texto} chevron />
-            ))}
-          </RowList>
-        </Section>
       </Stack>
     </Page>
   )

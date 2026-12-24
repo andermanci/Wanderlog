@@ -40,6 +40,7 @@ export function AdminEventsPage() {
 
   return (
     <Page
+      back={{ to: '/admin/plataforma', label: 'Plataforma' }}
       title="Eventos"
       subtitle="Qué se usa de verdad. Los marcados «de pago» usan IA y cuestan dinero."
       actions={
