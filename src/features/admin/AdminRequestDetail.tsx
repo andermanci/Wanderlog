@@ -1,24 +1,25 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Check, Compass, Copy, ExternalLink, HeartPulse, Inbox, ListChecks, Mail, MailWarning, MessageSquareText, Phone, Send, Trash2, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Check, Compass, Copy, ExternalLink, HeartPulse, Inbox, ListChecks, Mail, MailWarning, MessageSquareText, Phone, Send, Trash2, Wallet, X, type LucideIcon } from 'lucide-react'
 import { Badge, Button, Card, Confirm, Empty, Field, Notice, Page, Section, Select, Textarea } from '@/design'
-import { useAdminRequest, useDeleteRequest, useProposal, useUpdateRequest } from '@/lib/queries/admin'
+import { useAdminRequest, useDeal, useDeleteRequest, useProposal, useUpdateRequest } from '@/lib/queries/admin'
 import { useShareTrip } from '@/lib/queries/sharing'
 import { useTrips } from '@/lib/queries/trips'
 import { useAuthStore } from '@/store/authStore'
 import { cn, formatDate } from '@/lib/utils'
 import type { AdminRequest } from '@/types/database'
-import { bloques, cuentas, resumenGrupo, textoDestino, textoPresupuesto } from '../../../supabase/functions/_shared/tripRequest'
+import { bloques, resumenGrupo, textoDestino, textoPresupuesto } from '../../../supabase/functions/_shared/tripRequest'
 import { textoParaClaude } from '../../../supabase/functions/_shared/encargo'
 import { Avance } from './Avance'
+import { Cobro } from './Cobro'
 import { EscribirCliente } from './EscribirCliente'
 import { correoA } from './mensajes'
 import { TablaSkeleton } from './piezas'
 import { EnlaceCliente } from './propuesta/EnlaceCliente'
 import { FotoSitio } from './propuesta/Foto'
 import { euros } from './propuesta/formato'
-import { ESTADOS, fechasCortas, fotoDestino, nochesDe } from './solicitudes'
+import { cobro, ESTADOS, FALTA, fechasCortas, fotoDestino, nochesDe } from './solicitudes'
 
 const VOLVER = { to: '/admin/solicitudes', label: 'Solicitudes' }
 
@@ -131,10 +132,10 @@ function Detalle({ s }: { s: AdminRequest }) {
             </ul>
             {activa && s.status !== 'entregada' && <Button variant="outline" size="sm" className="mt-3" onClick={() => setEscribir(true)}><MessageSquareText aria-hidden="true" />Mensaje con el precio</Button>}
           </Card>
-          <Cuentas s={s} />
+          <Cobro s={s} />
           <Card className="space-y-3">
             <div><label htmlFor="notas" className="title-card">Notas internas</label><p className="text-sm text-muted-foreground">Solo se ven aquí. No se pasan a Claude.</p></div>
-            <Textarea id="notas" maxLength={5000} value={notas} onChange={e => setNotas(e.target.value)} placeholder="Precio acordado, lo que habéis hablado…" />
+            <Textarea id="notas" maxLength={5000} value={notas} onChange={e => setNotas(e.target.value)} placeholder="Lo que habéis hablado, cómo paga, qué recordar…" />
             <Button
               variant="outline" size="sm" loading={cambiar.isPending} disabled={notas.trim() === (s.notas ?? '')}
               onClick={() => cambiar.mutate({ p_notas: notas }, { onSuccess: () => { toast.success('Notas guardadas') } })}
@@ -146,7 +147,7 @@ function Detalle({ s }: { s: AdminRequest }) {
           <Confirm
             open={confirmar} onOpenChange={setConfirmar} danger loading={borrar.isPending}
             title="¿Borrar esta solicitud?"
-            description={`Se borran las respuestas y los datos de contacto, y no se puede deshacer.${s.trip_id ? ' El viaje se queda.' : ''}`}
+            description={`Se borran las respuestas, los datos de contacto y lo apuntado de los pagos, y no se puede deshacer.${s.trip_id ? ' El viaje se queda.' : ''}`}
             confirmLabel="Borrar" onConfirm={() => borrar.mutate()}
           />
         </aside>
@@ -158,21 +159,6 @@ function Detalle({ s }: { s: AdminRequest }) {
 const Contacto = ({ icono: Icono, href, children }: { icono: LucideIcon; href: string; children: ReactNode }) => (
   <li><a href={href} className="flex min-h-9 items-center gap-2.5 text-accent-foreground hover:underline"><Icono className="size-4.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-all">{children}</span></a></li>
 )
-
-/** Lo que se cobraría con la tarifa y lo que le queda para viajar. */
-function Cuentas({ s }: { s: AdminRequest }) {
-  const c = cuentas(s.answers)
-  return (
-    <Card>
-      <h2 className="title-card">Las cuentas</h2>
-      <dl className="mt-3 space-y-2 text-[0.9375rem] tabular-nums">
-        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Su presupuesto</dt><dd>{c.total === null ? 'Sin decidir' : euros(c.total)}</dd></div>
-        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Vuestra tarifa, {c.dias} días</dt><dd>{c.total === null ? '' : '−'}{euros(c.tarifa)}</dd></div>
-        {c.paraViaje !== null && <div className="flex items-baseline justify-between gap-3 border-t border-border pt-2.5"><dt className="font-medium">Para el viaje</dt><dd className="font-serif text-2xl font-medium">{euros(c.paraViaje)}</dd></div>}
-      </dl>
-    </Card>
-  )
-}
 
 /** Un paso del proceso: hecho, el que toca (abierto y destacado) o por venir. */
 function PasoDe({ n, titulo, hecho, toca, texto, children }: { n: number; titulo: string; hecho: boolean; toca: boolean; texto: string; children?: ReactNode }) {
@@ -198,11 +184,12 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
   // Solo los propios, los últimos creados primero: el de Claude acaba de nacer.
   const mios = (viajes ?? []).filter(v => v.user_id === user?.id).sort((a, b) => b.created_at.localeCompare(a.created_at))
   const hechos = [!!propuesta || !!s.trip_id, propuesta?.accion === 'crear' || !!s.trip_id, !!s.trip_id, s.status === 'entregada']
+  const { falta, mitades, precio } = cobro(s), apuntar = useDeal(s.id)
   const toca = hechos.indexOf(false), porElegir = !!propuesta?.lista_at && !propuesta.accion
 
   async function copiar() {
     try {
-      await navigator.clipboard.writeText(textoParaClaude(s.id, s.answers))
+      await navigator.clipboard.writeText(textoParaClaude(s.id, s.answers, s.precio))
       toast.success('Copiado. Pégalo en Claude.')
     } catch {
       toast.error('No se ha podido copiar')
@@ -218,9 +205,16 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
 
   return (
     <Section title="Preparar el viaje">
-      {s.status === 'aceptada' && propuesta === null && !s.trip_id && (
-        <Notice tone="info" icon={MessageSquareText} className="mb-4" title="Antes de prepararlo, dile el precio" action={<Button variant="outline" size="sm" onClick={escribir}>Ver el mensaje</Button>}>
-          Espera a que te diga que sí para pasárselo a Claude.
+      {falta && (
+        <Notice
+          tone="info" icon={falta === 'acepto' ? MessageSquareText : Wallet} className="mb-4"
+          title={falta === 'acepto' ? 'Antes de prepararlo, dile el precio' : `${FALTA[falta]}: ${euros(mitades[falta === 'pago1' ? 0 : 1])}`}
+        >
+          {falta === 'acepto' ? 'Hasta que te diga que sí, no se lo pases a Claude.' : falta === 'pago1' ? 'Espera a que te llegue para pasárselo a Claude.' : 'El viaje ya está entregado.'}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {falta === 'acepto' && <Button variant="outline" size="sm" onClick={escribir}><MessageSquareText aria-hidden="true" />Ver el mensaje</Button>}
+            <Button variant="outline" size="sm" loading={apuntar.isPending} onClick={() => apuntar.mutate({ p_hito: falta, ...(falta === 'acepto' && { p_precio: precio }) })}><Check aria-hidden="true" />{falta === 'acepto' ? 'Ha dicho que sí' : 'Ya ha pagado'}</Button>
+          </div>
         </Notice>
       )}
       <Card asChild>

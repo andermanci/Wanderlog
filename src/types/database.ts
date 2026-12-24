@@ -1123,6 +1123,10 @@ export type Database = {
         Args: { p_id: string; p_status?: RequestStatus; p_notas?: string; p_trip?: string }
         Returns: undefined
       }
+      admin_request_deal: {
+        Args: { p_id: string; p_precio?: number; p_hito?: Hito; p_hecho?: boolean }
+        Returns: undefined
+      }
       admin_request_delete: {
         Args: { p_id: string }
         Returns: undefined
@@ -1315,6 +1319,8 @@ export interface AdminAuditRow {
 // Solicitudes de viaje (068). `answers` son las respuestas sin datos de contacto.
 export type RequestStatus = 'nueva' | 'aceptada' | 'en_revision' | 'entregada' | 'descartada'
 
+export type Hito = 'acepto' | 'pago1' | 'pago2'
+
 export interface AdminRequestRow {
   id: string
   nombre: string
@@ -1324,6 +1330,10 @@ export interface AdminRequestRow {
   trip_id: string | null
   created_at: string
   total_count: number
+  precio: number | null
+  acepto_at: string | null
+  pago1_at: string | null
+  pago2_at: string | null
 }
 
 export interface AdminRequest {
@@ -1341,6 +1351,11 @@ export interface AdminRequest {
   avisada_at: string | null
   created_at: string
   updated_at: string
+  /** Precio acordado. null = el de la tarifa. */
+  precio: number | null
+  acepto_at: string | null
+  pago1_at: string | null
+  pago2_at: string | null
 }
 
 /** La última propuesta de una solicitud. `content` se lee con limpiarPropuesta. */

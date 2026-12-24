@@ -6,7 +6,7 @@ import { useAuthStore } from '@/store/authStore'
 import type {
   AdminItineraryRow, AdminMetrics, AdminTripOverview, AdminTripRow,
   AdminUserRow, AdminUserTripRow, AdminEvents, DeleteUserPreviewRow,
-  AdminProposal, AdminRequest, AdminRequestRow, ProposalLink, RequestStatus,
+  AdminProposal, AdminRequest, AdminRequestRow, Hito, ProposalLink, RequestStatus,
 } from '@/types/database'
 import { FIN, type Apunte } from '../../../supabase/functions/_shared/avance'
 import type { Accion, Marcas } from '../../../supabase/functions/_shared/propuesta'
@@ -377,6 +377,21 @@ export function useUpdateRequest(id: string) {
   return useMutation({
     mutationFn: async (cambio: { p_status?: RequestStatus; p_notas?: string; p_trip?: string }) => {
       const { error } = await supabase.rpc('admin_request_update', { p_id: id, ...cambio })
+      if (error) throw error
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: adminKeys.all }),
+    onError: (e: unknown) => {
+      toast.error((e as { message?: string } | null)?.message || 'No se ha podido guardar')
+    },
+  })
+}
+
+/** El precio acordado, si ha dicho que sí y lo que ha pagado. */
+export function useDeal(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (cambio: { p_precio?: number; p_hito?: Hito; p_hecho?: boolean }) => {
+      const { error } = await supabase.rpc('admin_request_deal', { p_id: id, ...cambio })
       if (error) throw error
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: adminKeys.all }),

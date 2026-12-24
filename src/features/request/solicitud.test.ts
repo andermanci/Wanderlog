@@ -99,7 +99,10 @@ describe('tarifa', () => {
   })
   it('la tarifa sale del presupuesto y Claude recibe lo que queda', () => {
     const r = sinContacto(limpiarRespuestas({ ...completa, noches: 9, presupuestoTipo: 'persona', presupuesto: 1000 }))
-    expect(cuentas(r)).toEqual({ dias: 10, personas: 2, tarifa: 350, total: 2000, paraViaje: 1650 })
+    expect(cuentas(r)).toEqual({ dias: 10, personas: 2, tarifa: 350, precio: 350, total: 2000, paraViaje: 1650 })
+    expect(cuentas(r, 175)).toMatchObject({ tarifa: 350, precio: 175, paraViaje: 1825 })
+    expect(cuentas(r, 0).paraViaje).toBe(2000)
+    expect(textoParaClaude('x', r, 175)).toContain('nuestra tarifa, 175 €, así que para el viaje quedan 1.825 €')
     expect(textoParaClaude('x', r)).toContain('para el viaje quedan 1.650 €')
     expect(textoParaClaude('x', { ...r, presupuestoTipo: 'orientad' })).toContain('dos niveles')
   })

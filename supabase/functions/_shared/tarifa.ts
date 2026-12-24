@@ -8,6 +8,9 @@ export const TARIFA = {
   personaExtra: 5,     // € al día por cada una de más
 }
 
+/** Rondas de cambios sobre la propuesta que entran en el precio. */
+export const RONDAS = 2
+
 export function precioViaje(dias: number, personas: number): number {
   const extra = Math.max(0, personas - TARIFA.personas) * TARIFA.personaExtra
   return Math.max(TARIFA.minimo, dias * (TARIFA.porDia + extra))

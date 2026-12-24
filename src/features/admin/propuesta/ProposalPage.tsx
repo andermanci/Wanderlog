@@ -38,7 +38,7 @@ function DelPanel({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver:
   const navegar = useNavigate()
   const { mutateAsync } = useAnswerProposal(s.id)
   const enlace = useProposalLink(s.id).data
-  const p = useMemo(() => limpiarPropuesta(f.content), [f.content]), ctx = useMemo(() => contexto(s.answers), [s.answers])
+  const p = useMemo(() => limpiarPropuesta(f.content), [f.content]), ctx = useMemo(() => contexto(s.answers, s.precio), [s.answers, s.precio])
   const lista = !!f.lista_at, cerrada = !lista || s.status === 'entregada'
   if (!lista && !p.claves.length && !p.dias.length && p.rutas.length < 2 && p.fechas.length < 2 && !p.transportes.length && !p.bases.length) {
     return (
@@ -50,12 +50,12 @@ function DelPanel({ s, f, volver }: { s: AdminRequest; f: AdminProposal; volver:
   const suya = enlace?.proposal_id === f.id && enlace.enviada_at ? enlace : null
   return (
     <Asistente
-      p={p} inicial={limpiarMarcas(f.marcas)} lista={lista} cerrada={cerrada} pais={textoDestino(s.answers)} ctx={ctx} tope={cuentas(s.answers).paraViaje}
+      p={p} inicial={limpiarMarcas(f.marcas)} lista={lista} cerrada={cerrada} pais={textoDestino(s.answers)} ctx={ctx} tope={cuentas(s.answers, s.precio).paraViaje}
       vista={f.lista_at ?? f.updated_at} salir={() => navegar(volver)}
       guardarEn={(marcas, accion) => mutateAsync({ id: f.id, marcas, accion })}
       aviso={suya && !cerrada ? { corto: 'Lo que ha elegido el cliente', contenido: ir => <RespuestaCliente p={p} nombre={s.nombre} id={s.id} enlace={suya} ir={ir} /> } : undefined}
       cabecera={e => <MisCambios p={p} id={s.id} respondida={!!f.accion && e.guardado === 'si'} error={e.guardado === 'error'} asegurar={e.asegurar} />}
-      repaso={e => <Repaso p={p} suma={e.suma} tope={cuentas(s.answers).paraViaje} ir={e.ir} previa={f.accion} respondida={!!f.accion && e.guardado === 'si'} texto={a => textoRespuesta(s.id, f.version, p, e.m, a, s.trip_id)} guardar={e.guardar} />}
+      repaso={e => <Repaso p={p} suma={e.suma} tope={cuentas(s.answers, s.precio).paraViaje} ir={e.ir} previa={f.accion} respondida={!!f.accion && e.guardado === 'si'} texto={a => textoRespuesta(s.id, f.version, p, e.m, a, s.trip_id)} guardar={e.guardar} />}
     />
   )
 }

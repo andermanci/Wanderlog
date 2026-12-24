@@ -10,6 +10,10 @@ describe('mensaje al aceptar', () => {
     expect(t.startsWith('Hola, Ana:\n')).toBe(true)
     for (const x of ['Destino: Japón', '2 adultos y 1 menor', '455']) expect(t).toContain(x)
   })
+  it('dos rondas, y sin cobrar no habla de pagos', () => {
+    expect(t).toContain('dos rondas de cambios')
+    expect(mensajeAceptar({ nombre: 'Ana', answers: con({}) }, 0)).not.toMatch(/mitad|cuesta|0 €|pagas nada/)
+  })
   it('ni datos de salud, ni plazos, ni Claude', () => { expect(t).not.toMatch(/celia|Claude|en \d+ (días|horas)|semana/i) })
   it('el correo conserva saltos y signos', () => {
     const u = new URL(correoA('a+b@example.com', 'Tu viaje: A & B', 'uno\ndos & tres'))

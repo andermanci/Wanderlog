@@ -8,13 +8,11 @@ import type { AdminRequestRow, RequestStatus } from '@/types/database'
 import { resumenGrupo, textoDestino, textoPresupuesto } from '../../../supabase/functions/_shared/tripRequest'
 import { Paginacion } from './piezas'
 import { FotoSitio } from './propuesta/Foto'
-import { ESTADOS, fechasCortas, fotoDestino, nochesDe } from './solicitudes'
+import { cobro, ESTADOS, FALTA, fechasCortas, fotoDestino, nochesDe } from './solicitudes'
 
-const GRUPOS: { titulo: string; de: RequestStatus[] }[] = [
-  { titulo: 'Por decidir', de: ['nueva'] },
-  { titulo: 'En marcha', de: ['aceptada', 'en_revision'] },
-  { titulo: 'Terminadas', de: ['entregada', 'descartada'] },
-]
+const GRUPOS = ['Por decidir', 'En marcha', 'Terminadas'] as const
+/** Entregada pero sin cobrar del todo sigue en marcha. */
+const grupoDe = (s: AdminRequestRow): typeof GRUPOS[number] => s.status === 'nueva' ? 'Por decidir' : s.status === 'aceptada' || s.status === 'en_revision' || cobro(s).falta ? 'En marcha' : 'Terminadas'
 
 export function AdminRequestsPage() {
   const [estado, setEstado] = useState<RequestStatus | ''>('')
@@ -26,7 +24,7 @@ export function AdminRequestsPage() {
     setEstado(v)
     setPage(0)
   }
-  const grupos = GRUPOS.map(g => ({ ...g, filas: data?.filas.filter(s => g.de.includes(s.status)) ?? [] })).filter(g => g.filas.length)
+  const grupos = GRUPOS.map(titulo => ({ titulo, filas: data?.filas.filter(s => grupoDe(s) === titulo) ?? [] })).filter(g => g.filas.length)
 
   return (
     <Page title="Solicitudes" subtitle={nuevas ? `${nuevas === 1 ? 'Hay una nueva' : `Hay ${nuevas} nuevas`} por decidir.` : 'Los viajes a medida que os piden desde la web.'} width="wide">
@@ -70,7 +68,7 @@ export function AdminRequestsPage() {
 }
 
 function Tarjeta({ s }: { s: AdminRequestRow }) {
-  const e = ESTADOS[s.status], r = s.answers, noches = nochesDe(r)
+  const e = ESTADOS[s.status], r = s.answers, noches = nochesDe(r), { falta } = cobro(s)
   const datos = [
     { i: CalendarDays, t: `${fechasCortas(r)} · ${noches} ${noches === 1 ? 'noche' : 'noches'}` },
     { i: Users, t: resumenGrupo(r) },
@@ -92,7 +90,7 @@ function Tarjeta({ s }: { s: AdminRequestRow }) {
           {datos.map(({ i: Icono, t }) => <li key={t} className="flex gap-2.5"><Icono className="mt-0.5 size-4.5 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="min-w-0">{t}</span></li>)}
         </ul>
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-border px-4 py-3 text-sm">
-          <span className="font-medium text-accent-foreground">{e.toca}<ArrowRight className="ml-1 inline size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" /></span>
+          <span className="font-medium text-accent-foreground">{falta ? FALTA[falta] : e.toca}<ArrowRight className="ml-1 inline size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" /></span>
           <span className="shrink-0 text-xs text-muted-foreground"><span className="sr-only">Recibida el </span>{formatDate(s.created_at, 'd MMM')}</span>
         </div>
       </Link>

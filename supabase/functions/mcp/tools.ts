@@ -447,6 +447,8 @@ const AYUDA_TABLAS = Object.entries(TABLAS).filter(([, t]) => !t.soloLectura).ma
 
 interface Solicitud {
   id: string; answers: Contestado; status: string; trip_id: string | null; accepted_at?: string | null; created_at: string
+  /** Lo acordado con el cliente; null = la tarifa. Sale de su presupuesto. */
+  precio?: number | null
 }
 const ESTADO_SOL: Record<string, string> = { aceptada: 'aceptada, por preparar', en_revision: 'en revisión', entregada: 'entregada al cliente' }
 
@@ -1266,7 +1268,7 @@ export const TOOLS: Tool[] = [
         : !p.lista_at ? `Hay una propuesta a medias (versión ${p.version}): léela con ver_propuesta y termínala.`
           : p.accion ? `El usuario ya ha contestado a la propuesta (versión ${p.version}): lee su respuesta con ver_propuesta y haz lo que dice. No empieces de cero.`
             : `La propuesta (versión ${p.version}) está lista y el usuario todavía no ha contestado: espera a que lo haga en el panel.`
-      return `Estado: ${ESTADO_SOL[s.status] ?? s.status}. ${viaje} ${propuesta}\n\n${textoParaClaude(s.id, s.answers)}`
+      return `Estado: ${ESTADO_SOL[s.status] ?? s.status}. ${viaje} ${propuesta}\n\n${textoParaClaude(s.id, s.answers, s.precio)}`
     },
   },
   {
@@ -1361,7 +1363,7 @@ export const TOOLS: Tool[] = [
       const quiereTerminar = a.terminada === true
       const horarios = await horariosDe(c, p)
       situar(p, horarios)
-      p.avisos = [...comprobarTodo(p, contexto(s.answers), horarios), ...faltanBlogs(p), ...faltanHoteles(p, s.answers.reservado)]
+      p.avisos = [...comprobarTodo(p, contexto(s.answers, s.precio), horarios), ...faltanBlogs(p), ...faltanHoteles(p, s.answers.reservado)]
       p.motivo_avisos = typeof a.motivo_avisos === 'string' ? a.motivo_avisos.trim().slice(0, 2000) : ''
       const graves = p.avisos.filter(x => x.nivel === 'grave')
       const falta = [

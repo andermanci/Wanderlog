@@ -332,13 +332,13 @@ export function textoPresupuesto(r: Contestado): string {
 
 export const miles = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '.')
 
-/** Días, personas y cuentas: lo que se cobra y lo que queda para el viaje. */
-export function cuentas(r: Contestado): { dias: number; personas: number; tarifa: number; total: number | null; paraViaje: number | null } {
+/** Días, personas y cuentas: lo que se cobra (el precio acordado o, si no hay, la tarifa) y lo que queda para el viaje. */
+export function cuentas(r: Contestado, acordado?: number | null): { dias: number; personas: number; tarifa: number; precio: number; total: number | null; paraViaje: number | null } {
   const dias = (r.fechasModo === 'exactas' ? nochesEntre(r.desde, r.hasta) : r.noches) + 1
   const personas = r.adultos + r.menores.length
-  const tarifa = precioViaje(dias, personas)
+  const tarifa = precioViaje(dias, personas), precio = acordado ?? tarifa
   const total = r.presupuestoTipo === 'orientad' ? null : r.presupuestoTipo === 'persona' ? r.presupuesto * personas : r.presupuesto
-  return { dias, personas, tarifa, total, paraViaje: total === null ? null : Math.max(0, total - tarifa) }
+  return { dias, personas, tarifa, precio, total, paraViaje: total === null ? null : Math.max(0, total - precio) }
 }
 
 export interface Bloque { titulo: string; filas: [string, string][] }

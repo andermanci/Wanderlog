@@ -81,8 +81,8 @@ export interface Contexto {
   /** Han dicho que no pueden moverse de esas fechas. */
   fechasCerradas: boolean
 }
-export function contexto(r: Contestado): Contexto {
-  const n = cuentas(r)
+export function contexto(r: Contestado, precio?: number | null): Contexto {
+  const n = cuentas(r, precio)
   return {
     ritmo: r.ritmo, andar: r.andar, madrugar: r.madrugar, paraViaje: n.paraViaje, noches: n.dias - 1,
     exactas: r.fechasModo === 'exactas' ? { desde: r.desde, hasta: r.hasta } : null, fechasCerradas: r.flexible === 'no',

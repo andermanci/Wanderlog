@@ -52,7 +52,8 @@ export function PrivacidadPage() {
               El formulario guarda lo que contestas y tus datos de contacto. Se usan solo
               para preparar tu propuesta y tu viaje, y para contestarte. Lo lee quien
               administra {MARCA}, que además recibe un aviso por correo con el destino, las
-              fechas, el grupo, el presupuesto y tu contacto.
+              fechas, el grupo, el presupuesto y tu contacto. Si sigues adelante, apuntamos también
+              el precio acordado y cuándo pagas, sin datos de tu banco ni de tu tarjeta.
             </p>
             <p>
               <strong>Alergias, dietas y movilidad</strong> pueden ser datos de salud: solo se

@@ -1,7 +1,7 @@
 import type { Tone } from '@/design'
 import { destinoPorNombre } from '@/features/request/destinos'
-import type { RequestStatus } from '@/types/database'
-import { nochesEntre, nombreMes, type Contestado } from '../../../supabase/functions/_shared/tripRequest'
+import type { AdminRequestRow, Hito, RequestStatus } from '@/types/database'
+import { cuentas, nochesEntre, nombreMes, type Contestado } from '../../../supabase/functions/_shared/tripRequest'
 import { tramo } from './propuesta/formato'
 import type { Sitio } from './propuesta/fotos'
 
@@ -21,3 +21,17 @@ export function fotoDestino(r: Contestado): Sitio {
 
 export const fechasCortas = (r: Contestado) => r.fechasModo === 'exactas' ? tramo(r.desde, r.hasta) : nombreMes(r.mes)
 export const nochesDe = (r: Contestado) => r.fechasModo === 'exactas' ? nochesEntre(r.desde, r.hasta) : r.noches
+
+/** El precio escrito a mano: entero y con un tope, o null. 0 = esta vez no se cobra. */
+export const precioValido = (x: string) => /^\d{1,5}$/.test(x) && Number(x) <= 20000 ? Number(x) : null
+
+type Trato = Pick<AdminRequestRow, 'status' | 'answers' | 'trip_id' | 'precio' | 'acepto_at' | 'pago1_at' | 'pago2_at'>
+/** Cómo va el cobro: las dos mitades, qué se apunta ahora y qué falta que haga el cliente, si falta algo. */
+export function cobro(s: Trato): { precio: number; mitades: [number, number]; toca: Hito | null; falta: Hito | null } {
+  const { precio } = cuentas(s.answers, s.precio), primera = Math.ceil(precio / 2)
+  const toca = !s.acepto_at ? 'acepto' : !precio ? null : !s.pago1_at ? 'pago1' : !s.pago2_at ? 'pago2' : null
+  // Si ya hay viaje y no se apuntó el sí, es que no se lleva la cuenta aquí. La segunda mitad se paga al entregarlo.
+  const falta = s.status === 'nueva' || s.status === 'descartada' || (toca === 'acepto' && (s.status !== 'aceptada' || s.trip_id)) || (toca === 'pago2' && s.status !== 'entregada') ? null : toca
+  return { precio, mitades: [primera, precio - primera], toca, falta }
+}
+export const FALTA: Record<Hito, string> = { acepto: 'Espera a que te diga que sí', pago1: 'Falta la primera mitad', pago2: 'Falta la segunda mitad' }

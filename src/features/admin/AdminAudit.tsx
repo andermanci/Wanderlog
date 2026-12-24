@@ -20,6 +20,9 @@ const ACCIONES: Record<string, string> = {
   'request.en_revision': 'Puso una solicitud en revisión',
   'request.entregada': 'Marcó una solicitud como entregada',
   'request.nueva': 'Devolvió una solicitud a nuevas',
+  'request.acepto': 'Apuntó si el cliente dijo que sí',
+  'request.pago1': 'Apuntó la primera mitad del pago',
+  'request.pago2': 'Apuntó la segunda mitad del pago',
   'request.delete': 'Borró una solicitud de viaje',
   'trip.transfer': 'Transfirió un viaje',
 }
