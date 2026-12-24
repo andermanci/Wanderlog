@@ -25,6 +25,7 @@ import { euros } from './propuesta/formato'
 import { cobro, ESTADOS, FALTA, fechasCortas, finDe, fotoDestino, nochesDe } from './solicitudes'
 
 const VOLVER = { to: '/admin/solicitudes', label: 'Solicitudes' }
+const ESPERA = ' Si en su respuesta no te ha pedido empezar ya, espera a que pasen 14 días desde su sí.'
 
 export function AdminRequestDetailPage() {
   const { requestId } = useParams<{ requestId: string }>()
@@ -214,7 +215,7 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
           tone="info" icon={falta === 'acepto' ? MessageSquareText : Wallet} className="mb-4"
           title={falta === 'acepto' ? 'Antes de prepararlo, dile el precio' : `${FALTA[falta]}: ${euros(mitades[falta === 'pago1' ? 0 : 1])}`}
         >
-          {falta === 'acepto' ? 'Hasta que te diga que sí, no se lo pases a Claude.' : falta === 'pago1' ? 'Espera a que te llegue para pasárselo a Claude.' : 'El viaje ya está entregado.'}
+          {falta === 'acepto' ? `Hasta que te diga que sí, no se lo pases a Claude.${precio ? ESPERA : ''}` : falta === 'pago1' ? `Espera a que te llegue para pasárselo a Claude.${ESPERA}` : 'El viaje ya está entregado.'}
           <div className="mt-3 flex flex-wrap gap-2">
             {falta === 'acepto' && <Button variant="outline" size="sm" onClick={escribir}><MessageSquareText aria-hidden="true" />Ver el mensaje</Button>}
             <Button variant="outline" size="sm" loading={apuntar.isPending} onClick={() => apuntar.mutate({ p_hito: falta, ...(falta === 'acepto' && { p_precio: precio }) })}><Check aria-hidden="true" />{falta === 'acepto' ? 'Ha dicho que sí' : 'Ya ha pagado'}</Button>
