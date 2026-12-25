@@ -68,6 +68,10 @@ export function PrivacidadPage() {
               cuántos sois y las edades de los menores.
             </p>
             <p>
+              Si quedamos por videollamada, se hace con Google Meet, con las condiciones de
+              Google. Nosotros solo guardamos el día, la hora y el enlace.
+            </p>
+            <p>
               Mientras rellenas el formulario, el borrador se queda en tu dispositivo. En el
               último paso, Cloudflare Turnstile comprueba que no eres un robot; para eso
               recibe tu dirección IP y datos de tu navegador.

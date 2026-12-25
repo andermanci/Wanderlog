@@ -6,7 +6,7 @@ import { useAuthStore } from '@/store/authStore'
 import type {
   AdminItineraryRow, AdminMetrics, AdminTripOverview, AdminTripRow,
   AdminUserRow, AdminUserTripRow, AdminEvents, DeleteUserPreviewRow,
-  AdminProposal, AdminRequest, AdminRequestRow, Hito, ProposalLink, RequestStatus, ApunteTiempo, FaseTiempo, RequestSignals } from '@/types/database'
+  AdminProposal, AdminRequest, AdminRequestRow, Hito, ProposalLink, RequestStatus, ApunteTiempo, Llamada, FaseTiempo, RequestSignals } from '@/types/database'
 import { FIN, type Apunte } from '../../../supabase/functions/_shared/avance'
 import type { Accion, Marcas } from '../../../supabase/functions/_shared/propuesta'
 import type { Resumen } from '@/lib/analytics/aggregate'
@@ -34,6 +34,7 @@ export const adminKeys = {
   solicitudesNuevas: () => [...adminKeys.all, 'solicitudesNuevas'] as const,
   solicitudesTodas: () => [...adminKeys.all, 'solicitudesTodas'] as const,
   tiempos: () => [...adminKeys.all, 'tiempos'] as const,
+  llamadas: () => [...adminKeys.all, 'llamadas'] as const,
   senales: () => [...adminKeys.all, 'senales'] as const,
   solicitud: (id: string) => [...adminKeys.all, 'solicitud', id] as const,
   propuesta: (id: string) => [...adminKeys.all, 'propuesta', id] as const,
@@ -472,6 +473,31 @@ function useCambiarTiempo<T>(id: string, pedir: (x: T) => PromiseLike<{ error: u
 }
 export const useLogTime = (id: string) => useCambiarTiempo(id, (x: { p_fase: FaseTiempo; p_minutos: number }) => supabase.rpc('admin_time_log', { p_request: id, ...x }))
 export const useDeleteTime = (id: string) => useCambiarTiempo(id, (p_id: number) => supabase.rpc('admin_time_delete', { p_id }))
+
+/** Las videollamadas propuestas, una por solicitud como mucho. */
+export function useCalls() {
+  return useQuery({
+    queryKey: adminKeys.llamadas(), ...AL_DIA,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_calls', {})
+      if (error) throw error
+      return data as Llamada[]
+    },
+  })
+}
+
+/** Guarda la cita, o la quita con null. */
+export function useSetCall(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (x: Pick<Llamada, 'cuando' | 'enlace'> | null) => {
+      const { error } = await supabase.rpc('admin_call_set', { p_request: id, ...(x && { p_cuando: x.cuando, p_enlace: x.enlace }) })
+      if (error) throw error
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: adminKeys.llamadas() }),
+    onError: (e: unknown) => { toast.error((e as { message?: string } | null)?.message || 'No se ha podido guardar la videollamada') },
+  })
+}
 
 export function useDeleteRequest(id: string) {
   const qc = useQueryClient()

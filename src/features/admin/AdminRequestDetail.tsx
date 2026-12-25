@@ -24,6 +24,7 @@ import { PidioYa } from './PidioYa'
 import { PreciosReservas } from './PreciosReservas'
 import { TablaSkeleton } from './piezas'
 import { Rondas } from './Rondas'
+import { Videollamada } from './Videollamada'
 import { VuestroTiempo } from './VuestroTiempo'
 import { EnlaceCliente } from './propuesta/EnlaceCliente'
 import { FotoSitio } from './propuesta/Foto'
@@ -144,6 +145,7 @@ function Detalle({ s }: { s: AdminRequest }) {
             </ul>
             {activa && s.status !== 'entregada' && <Button variant="outline" size="sm" className="mt-3" onClick={() => setEscribir(true)}><MessageSquareText aria-hidden="true" />Mensaje con el precio</Button>}
           </Card>
+          {s.status !== 'descartada' && <Videollamada s={s} />}
           <Cobro s={s} />
           {activa && <VuestroTiempo s={s} />}
           <Card className="space-y-3">

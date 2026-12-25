@@ -1124,6 +1124,8 @@ export type Database = {
         Args: { p_id: string; p_status?: RequestStatus; p_notas?: string; p_trip?: string }
         Returns: undefined
       }
+      admin_calls: { Args: Record<string, never>; Returns: Llamada[] }
+      admin_call_set: { Args: { p_request: string; p_cuando?: string; p_enlace?: string }; Returns: undefined }
       admin_time: { Args: { p_request: string }; Returns: ApunteTiempo[] }
       admin_time_totals: { Args: Record<string, never>; Returns: { request_id: string; minutos: number }[] }
       admin_time_log: { Args: { p_request: string; p_fase: FaseTiempo; p_minutos: number }; Returns: undefined }
@@ -1351,6 +1353,9 @@ export interface AdminRequestRow {
   /** La del día en que llegó. Se lee con leerTarifa. */
   tarifa: unknown
 }
+
+/** La videollamada propuesta a un cliente (080). */
+export interface Llamada { request_id: string; cuando: string; enlace: string }
 
 /** En qué se va el tiempo de una solicitud (078). */
 export type FaseTiempo = 'preparar' | 'revisar' | 'cliente' | 'cambios'

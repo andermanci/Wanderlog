@@ -1,13 +1,14 @@
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { Link } from 'react-router-dom'
-import { CalendarDays, ChevronRight, CircleCheck, Clock, Compass } from 'lucide-react'
+import { CalendarDays, ChevronRight, CircleCheck, Clock, Compass, Video } from 'lucide-react'
 import { Button, Card, Empty, Notice, Page, Section, Skeleton, Stack } from '@/design'
-import { useAllRequests, useSignals, useTimeTotals } from '@/lib/queries/admin'
-import { cn } from '@/lib/utils'
+import { useAllRequests, useCalls, useSignals, useTimeTotals } from '@/lib/queries/admin'
+import { cn, formatDate } from '@/lib/utils'
 import type { AdminRequestRow } from '@/types/database'
 import { textoDestino } from '../../../supabase/functions/_shared/tripRequest'
 import { dinero, tarea, type Tarea } from './hoy'
+import { proximas } from './llamada'
 import { euros } from './propuesta/formato'
 import { FotoSitio } from './propuesta/Foto'
 import { fotoDestino } from './solicitudes'
@@ -39,6 +40,7 @@ export function AdminHoyPage() {
       ) : (
         <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <Stack>
+            <Llamadas filas={data.filas} ahora={ahora} />
             <Section title="Te toca">
               {mias.length ? <Lista filas={mias} /> : (
                 <Card className="flex items-center gap-4">
@@ -75,6 +77,31 @@ const Lista = ({ filas }: { filas: Fila[] }) => (
     </ul>
   </Card>
 )
+
+/** Las videollamadas que vienen. Si no hay, no ocupa sitio. */
+function Llamadas({ filas, ahora }: { filas: AdminRequestRow[]; ahora: Date }) {
+  const { data, isError, refetch } = useCalls()
+  if (isError) return <Notice tone="danger" title="No se han podido cargar las videollamadas" action={<Button variant="outline" size="sm" onClick={() => refetch()}>Reintentar</Button>} />
+  const xs = proximas(data ?? [], ahora).flatMap(l => { const s = filas.find(f => f.id === l.request_id && f.status !== 'descartada'); return s ? [{ l, s }] : [] })
+  if (!xs.length) return null
+  return (
+    <Section title={xs.length === 1 ? 'Videollamada' : 'Videollamadas'}>
+      <Card asChild pad="none">
+        <ul className="divide-y divide-border">
+          {xs.map(({ l, s }) => (
+            <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+              <Link to={`/admin/solicitudes/${s.id}`} className="min-w-0 flex-1 basis-48 hover:underline">
+                <span className="block font-serif text-xl font-medium leading-snug first-letter:uppercase">{formatDate(l.cuando, "EEEE d 'de' MMMM, HH:mm")}</span>
+                <span className="block truncate text-sm text-muted-foreground">{s.nombre} · {textoDestino(s.answers)}</span>
+              </Link>
+              <Button asChild variant="outline" size="sm"><a href={l.enlace} target="_blank" rel="noreferrer"><Video aria-hidden="true" />Entrar<span className="sr-only"> en la videollamada con {s.nombre}</span></a></Button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </Section>
+  )
+}
 
 function Dinero({ filas, faltan, ahora }: { filas: AdminRequestRow[]; faltan: boolean; ahora: Date }) {
   const d = dinero(filas, ahora), { data: tiempos } = useTimeTotals(), h = tiempos && mediaHora(filas, tiempos)

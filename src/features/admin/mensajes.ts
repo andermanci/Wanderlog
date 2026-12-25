@@ -2,6 +2,7 @@ import { destinoPorNombre } from '@/features/request/destinos'
 import type { AdminRequest } from '@/types/database'
 import { resumenGrupo, textoDestino, textoFechas } from '../../../supabase/functions/_shared/tripRequest'
 import { RONDAS } from '../../../supabase/functions/_shared/tarifa'
+import { cuandoEs } from './llamada'
 import { euros } from './propuesta/formato'
 
 export const saludo = (nombre: string) => `Hola, ${nombre.trim().split(/\s+/)[0]}:`
@@ -63,6 +64,20 @@ ${n === 2 ? 'En cuanto nos llegue, te mandamos por correo la invitación para ve
       : 'En cuanto nos llegue, nos ponemos con tu propuesta.'}
 
 Si tienes alguna duda, contéstanos.`
+}
+
+/** Para proponer una videollamada. Sin día o sin enlace deja el hueco a la vista. */
+export function mensajeLlamada(s: Pick<AdminRequest, 'nombre' | 'answers'>, cuando: string | null, enlace: string | null): string {
+  return `${saludo(s.nombre)}
+
+¿Te viene bien que hablemos por videollamada de tu viaje (${textoDestino(s.answers)})? Te proponemos el ${cuando ? `${cuandoEs(cuando)}, hora peninsular española` : '…'}. Será una media hora.
+
+Para entrar, abre este enlace a esa hora:
+${enlace ?? '…'}
+
+Es una llamada de Google Meet. En el ordenador se abre en el navegador; en el móvil puede que te pida instalar la aplicación. Si te pide permiso para entrar, espera un momento y te lo damos.
+
+Si no te va bien, dinos qué días y horas prefieres.`
 }
 
 /** Al descartar: la web promete contestar a todo el mundo. */
