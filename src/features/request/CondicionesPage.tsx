@@ -71,7 +71,7 @@ export function CondicionesPage() {
             <p>Te confirmamos el precio por escrito antes de empezar. Es el total, <Dato x={IMPUESTOS} falta="con los impuestos incluidos" />, y no cambia salvo que acordemos contigo un encargo distinto.</p>
             <ol className="list-decimal space-y-1 pl-5">
               <li><strong>Primera mitad:</strong> cuando nos dices que sí. No empezamos hasta recibirla.</li>
-              <li><strong>Segunda mitad:</strong> cuando te entregamos el viaje.</li>
+              <li><strong>Segunda mitad:</strong> cuando el viaje está listo, justo antes de entregártelo.</li>
             </ol>
             <p>Se paga por <Dato x={TITULAR.pago} falta="transferencia, Bizum u otro medio" />. Rellenar el formulario es gratis y no te compromete a nada.</p>
           </Apartado>

@@ -13,14 +13,17 @@ import type { AdminRequest } from '@/types/database'
 import { bloques, resumenGrupo, textoDestino, textoPresupuesto } from '../../../supabase/functions/_shared/tripRequest'
 import { textoParaClaude } from '../../../supabase/functions/_shared/encargo'
 import { Coincide } from './AdminCalendario'
+import { AudiosPendientes } from './AudiosPendientes'
 import { Avance } from './Avance'
 import { Cobro } from './Cobro'
 import { EscribirCliente } from './EscribirCliente'
 import { MensajeCliente } from './MensajeCliente'
-import { correoA, mensajeOpinion } from './mensajes'
+import { MensajePago } from './MensajePago'
+import { correoA, mensajeDescartar, mensajeOpinion } from './mensajes'
 import { PidioYa } from './PidioYa'
 import { PreciosReservas } from './PreciosReservas'
 import { TablaSkeleton } from './piezas'
+import { Rondas } from './Rondas'
 import { VuestroTiempo } from './VuestroTiempo'
 import { EnlaceCliente } from './propuesta/EnlaceCliente'
 import { FotoSitio } from './propuesta/Foto'
@@ -56,7 +59,7 @@ export function AdminRequestDetailPage() {
 function Detalle({ s }: { s: AdminRequest }) {
   const cambiar = useUpdateRequest(s.id)
   const borrar = useDeleteRequest(s.id)
-  const [confirmar, setConfirmar] = useState(false), [escribir, setEscribir] = useState(false)
+  const [confirmar, setConfirmar] = useState(false), [escribir, setEscribir] = useState(false), [parar, setParar] = useState(false), [despedir, setDespedir] = useState(false)
   const [notas, setNotas] = useState(s.notas ?? '')
   const estado = ESTADOS[s.status], r = s.answers, noches = nochesDe(r)
   const activa = s.status === 'aceptada' || s.status === 'en_revision' || s.status === 'entregada'
@@ -101,14 +104,16 @@ function Detalle({ s }: { s: AdminRequest }) {
             </Card>
           )}
           {s.status === 'descartada' && (
-            <Notice tone="neutral" action={<Button variant="outline" size="sm" loading={cambiar.isPending} onClick={() => cambiar.mutate({ p_status: 'nueva' })}>Recuperar</Button>}>
-              La descartaste. Se borra sola a los 12 meses.
+            <Notice tone="neutral" action={<Button variant="outline" size="sm" loading={cambiar.isPending} onClick={() => cambiar.mutate({ p_status: s.accepted_at ? 'aceptada' : 'nueva' })}>Recuperar</Button>}>
+              {s.accepted_at ? 'No siguió adelante.' : 'La descartaste.'} Se borra sola a los 12 meses.{s.pago1_at && ' Había pagado: si le devuelves algo, apúntalo en las notas.'}
+              {!s.accepted_at && <><span className="mt-1 block">El cliente no recibe ningún aviso. Si no es spam, contéstale.</span><Button variant="outline" size="sm" className="mt-3" onClick={() => setDespedir(true)}><MessageSquareText aria-hidden="true" />Ver el mensaje</Button></>}
             </Notice>
           )}
           {!s.avisada_at && <Notice tone="warning" icon={MailWarning}>El correo de aviso de esta solicitud no llegó a salir.</Notice>}
           {(s.status === 'aceptada' || s.status === 'en_revision') && <Avance s={s} />}
           {activa && <Preparar s={s} escribir={() => setEscribir(true)} />}
           <EscribirCliente s={s} open={escribir} onOpenChange={setEscribir} />
+          <MensajeCliente open={despedir} onOpenChange={setDespedir} titulo="Dile que esta vez no" correo={s.correo} asunto="Tu solicitud de viaje" preparado={mensajeDescartar(s)} />
 
           <Section title="Lo que nos ha contado">
             <div className="gap-4 md:columns-2">
@@ -151,6 +156,12 @@ function Detalle({ s }: { s: AdminRequest }) {
               Guardar notas
             </Button>
           </Card>
+          {activa && s.status !== 'entregada' && <Button variant="ghost" size="sm" onClick={() => setParar(true)}><X aria-hidden="true" />No sigue adelante</Button>}
+          <Confirm
+            open={parar} onOpenChange={setParar} loading={cambiar.isPending} title="¿No sigue adelante?"
+            description={`Pasa a «Descartadas» y deja de salir en «Hoy». No se borra nada y se puede recuperar.${s.pago1_at ? ' Si le vas a devolver todo el dinero, deshaz antes el pago para que no cuente como cobrado.' : ''}`}
+            confirmLabel="No sigue adelante" onConfirm={() => cambiar.mutate({ p_status: 'descartada' }, { onSettled: () => setParar(false) })}
+          />
           <Button variant="danger-ghost" size="sm" onClick={() => setConfirmar(true)}><Trash2 aria-hidden="true" />Borrar la solicitud</Button>
           <Confirm
             open={confirmar} onOpenChange={setConfirmar} danger loading={borrar.isPending}
@@ -188,7 +199,7 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
   const cambiar = useUpdateRequest(s.id)
   const compartir = useShareTrip(s.trip_id ?? '')
   const { data: propuesta } = useProposal(s.id)
-  const [confirmar, setConfirmar] = useState(false), [opinar, setOpinar] = useState(false), [preguntar, setPreguntar] = useState(false)
+  const [confirmar, setConfirmar] = useState(false), [opinar, setOpinar] = useState(false), [preguntar, setPreguntar] = useState(false), [pedir, setPedir] = useState(false)
   const fin = finDe(s, viajes), vuelto = s.status === 'entregada' && !!fin && fin < format(new Date(), 'yyyy-MM-dd')
   // Solo los propios, los últimos creados primero: el de Claude acaba de nacer.
   const mios = (viajes ?? []).filter(v => v.user_id === user?.id).sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -221,16 +232,18 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
           tone="info" icon={falta === 'acepto' ? MessageSquareText : falta ? Wallet : CalendarClock} className="mb-4"
           title={falta === 'acepto' ? 'Antes de prepararlo, dile el precio' : falta ? `${FALTA[falta]}: ${euros(mitades[falta === 'pago1' ? 0 : 1])}` : `Podéis empezar el ${empezar}`}
         >
-          {falta === 'acepto' ? 'Hasta que te diga que sí, no se lo pases a Claude.' : falta === 'pago1' ? 'Espera a que te llegue para pasárselo a Claude.' : falta && 'El viaje ya está entregado.'}
+          {falta === 'acepto' ? 'Hasta que te diga que sí, no se lo pases a Claude.' : falta === 'pago1' ? 'Espera a que te llegue para pasárselo a Claude.' : falta && (s.status === 'entregada' ? 'El viaje ya está entregado.' : 'Pídesela cuando el viaje esté revisado y entrégalo al cobrarla.')}
           {empezar && `${falta ? ` Y como no pidió empezar ya, no antes del ${empezar}` : 'No pidió empezar ya'}: hasta entonces puede echarse atrás y no podríais cobrarle lo hecho.`}
           <div className="mt-3 flex flex-wrap gap-2">
             {falta === 'acepto' && <Button variant="outline" size="sm" onClick={escribir}><MessageSquareText aria-hidden="true" />Ver el mensaje</Button>}
+            {falta && falta !== 'acepto' && <Button variant="outline" size="sm" onClick={() => setPedir(true)}><MessageSquareText aria-hidden="true" />Ver el mensaje</Button>}
             {falta && <Button variant="outline" size="sm" loading={apuntar.isPending} onClick={() => falta === 'acepto' && precio ? setPreguntar(true) : apuntar.mutate({ p_hito: falta, ...(falta === 'acepto' && { p_precio: precio }) })}><Check aria-hidden="true" />{falta === 'acepto' ? 'Ha dicho que sí' : 'Ya ha pagado'}</Button>}
             {empezar && <Button variant="outline" size="sm" onClick={() => setPreguntar(true)}><CalendarClock aria-hidden="true" />Ha pedido empezar ya</Button>}
           </div>
         </Notice>
       )}
       <PidioYa s={s} open={preguntar} onOpenChange={setPreguntar} />
+      <MensajePago s={s} open={pedir} onOpenChange={setPedir} />
       <Card asChild>
         <ol>
           <PasoDe n={1} titulo="Pásaselo a Claude" hecho={hechos[0]} toca={toca === 0}
@@ -249,6 +262,7 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
               </Button>
             )}
             {propuesta && <EnlaceCliente s={s} f={propuesta} />}
+            {propuesta && s.status !== 'entregada' && <Rondas id={s.id} />}
           </PasoDe>
           <PasoDe n={3} titulo="Revisa el viaje" hecho={hechos[2]} toca={toca === 2}
             texto={s.trip_id ? `«${s.trip_name ?? 'El viaje'}» ya está enlazado. Repásalo antes de entregarlo.` : 'Claude lo enlaza solo al crearlo. Si no lo ha hecho, elígelo aquí.'}>
@@ -262,10 +276,11 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
                 {mios.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </Select>
             </Field>
+            {s.trip_id && !vuelto && <AudiosPendientes viaje={s.trip_id} />}
             {s.trip_id && !vuelto && <PreciosReservas key={s.trip_id} s={s} viaje={s.trip_id} />}
           </PasoDe>
           <PasoDe n={4} titulo="Entrégalo" hecho={hechos[3]} toca={toca === 3}
-            texto={hechos[3] ? 'El cliente está invitado. Puede verlo, no cambiarlo.' : s.trip_id ? 'Cuando esté revisado, invita al cliente. Podrá verlo, no cambiarlo.' : 'Le llegará una invitación por correo.'}>
+            texto={hechos[3] ? 'El cliente está invitado. Puede verlo, no cambiarlo.' : s.trip_id ? falta === 'pago2' ? 'Cobra antes la segunda mitad: al invitarle ya lo tiene todo, también los enlaces.' : 'Cuando esté revisado, invita al cliente. Podrá verlo, no cambiarlo.' : 'Le llegará una invitación por correo.'}>
             {s.trip_id && <Button variant={hechos[3] ? 'ghost' : 'outline'} size={hechos[3] ? 'sm' : 'md'} className={cn(hechos[3] && '-ml-3')} disabled={!s.correo} onClick={() => setConfirmar(true)}><Send aria-hidden="true" />{hechos[3] ? 'Volver a invitar' : 'Invitar al cliente'}</Button>}
           </PasoDe>
           <PasoDe n={5} titulo="Pregúntale qué tal" hecho={false} toca={vuelto}
@@ -278,7 +293,7 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
       <Confirm
         open={confirmar} onOpenChange={setConfirmar} loading={compartir.isPending}
         title={`¿Invitar a ${s.nombre}?`}
-        description={`Le llegará un correo a ${s.correo} para ver «${s.trip_name}».`}
+        description={`Le llegará un correo a ${s.correo} para ver «${s.trip_name}».${falta === 'pago2' && s.status !== 'entregada' ? ` Todavía no has apuntado la segunda mitad, ${euros(mitades[1])}.` : ''}`}
         confirmLabel="Invitar" onConfirm={invitar}
       />
     </Section>

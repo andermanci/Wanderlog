@@ -265,7 +265,7 @@ export function RequestPage() {
           style={ancha ? { width: ANCHO_PANEL } : undefined}
         >
           <h1 ref={titulo} tabIndex={-1} className="font-serif text-4xl font-medium leading-[1.05] tracking-tight outline-none">¡Despegamos{enviada.billete.nombre && `, ${enviada.billete.nombre.split(' ')[0]}`}!</h1>
-          <p className="mb-7 mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">Hemos recibido tu solicitud. La leemos con calma y te contestamos por correo con nuestras ideas y el precio.</p>
+          <p className="mb-7 mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">Hemos recibido tu solicitud. La leemos con calma y te contestamos por correo con el precio y los siguientes pasos.</p>
           <Billete {...enviada.billete} cortada />
           {enviada.prueba && <div className="mt-7"><Notice tone="warning">Vista previa: esta solicitud no se ha enviado a ningún sitio.</Notice></div>}
           <Button asChild variant="ghost" className="mt-6"><Link to="/privacidad">Qué hacemos con tus datos</Link></Button>

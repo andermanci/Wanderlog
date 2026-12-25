@@ -10,5 +10,5 @@ export const TITULOS: Record<Paso, { titulo: string; nota: string }> = {
   ritmo: { titulo: '¿A qué ritmo viajáis?', nota: 'Esto decide cuántas cosas ponemos en cada día.' },
   gustos: { titulo: '¿Qué no puede faltar?', nota: 'Tocad todo lo que os guste y mirad cómo crece la isla.' },
   comida: { titulo: '¿Y a la hora de comer?', nota: 'Buscaremos sitios que os encajen, cerca de cada plan.' },
-  contacto: { titulo: '¿A quién contestamos?', nota: 'Os escribimos con nuestras ideas y el precio. Sin compromiso.' },
+  contacto: { titulo: '¿A quién contestamos?', nota: 'Os escribimos con el precio y los siguientes pasos. Sin compromiso.' },
 }

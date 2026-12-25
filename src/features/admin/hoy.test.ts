@@ -29,6 +29,11 @@ describe('qué toca', () => {
     // Si hay propuesta, lo que manda es la propuesta aunque no se apuntara el sí.
     expect(t({ acepto_at: null, pago1_at: null }, lista)?.texto).toBe('Elige en la propuesta')
   })
+  it('con el viaje hecho, cobrar antes de entregar', () => {
+    const r = { status: 'en_revision' as const, trip_id: 'x' }
+    expect(t(r)?.texto).toBe('Revisa el viaje y cobra la segunda mitad')
+    expect(t({ ...r, pago2_at: hace(1) })?.texto).toBe('Revisa el viaje y entrégalo')
+  })
   it('entregada: cobrar, preguntar y nada más', () => {
     const e = { status: 'entregada' as const, trip_id: 'x' }
     expect(t(e, { fin: '2026-12-20' })?.texto).toBe('Falta la segunda mitad: 227 €')

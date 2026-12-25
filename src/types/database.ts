@@ -1149,6 +1149,8 @@ export type Database = {
       admin_proposal_link: { Args: { p_request: string }; Returns: ProposalLink[] }
       admin_proposal_share: { Args: { p_request: string; p_proposal: string }; Returns: undefined }
       admin_proposal_unshare: { Args: { p_request: string }; Returns: undefined }
+      admin_rounds: { Args: { p_request: string }; Returns: number | null }
+      admin_rounds_set: { Args: { p_request: string; p_total: number }; Returns: undefined }
       admin_proposal_taken: { Args: { p_request: string }; Returns: undefined }
       client_proposal: { Args: { p_token: string }; Returns: ClientProposal | null }
       client_proposal_photos: { Args: { p_token: string; p_claves: string[] }; Returns: string[] }

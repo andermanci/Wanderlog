@@ -544,6 +544,30 @@ export function useProposalLink(requestId: string) {
   })
 }
 
+/** Por qué ronda de cambios va. null = la base de datos aún no las cuenta (079). */
+export function useRounds(requestId: string) {
+  return useQuery({
+    queryKey: [...adminKeys.propuesta(requestId), 'rondas'],
+    queryFn: async (): Promise<number | null> => {
+      const { data, error } = await supabase.rpc('admin_rounds', { p_request: requestId })
+      if (error?.code === 'PGRST202') return null
+      if (error) throw error
+      return data as number | null
+    },
+  })
+}
+export function useSetRounds(requestId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (total: number) => {
+      const { error } = await supabase.rpc('admin_rounds_set', { p_request: requestId, p_total: total })
+      if (error) throw error
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: adminKeys.propuesta(requestId) }),
+    onError: (e: unknown) => { toast.error((e as { message?: string } | null)?.message || 'No se ha podido guardar') },
+  })
+}
+
 type Gesto = { hacer: 'compartir'; propuesta: string } | { hacer: 'retirar' } | { hacer: 'pasada' }
 export function useLinkAction(requestId: string) {
   const qc = useQueryClient()

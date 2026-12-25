@@ -19,6 +19,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { enviarCorreo, escapeHtml, hayCorreo } from '../_shared/mail.ts'
+import { DEMO } from '../_shared/marca.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -173,9 +174,10 @@ Deno.serve(async (req) => {
     const inviterName = inviter?.full_name?.trim() || inviter?.email || 'Alguien'
 
     // El Origin de quien llama sirve de respaldo (y hace que en local el
-    // enlace apunte a localhost en vez de a producción).
+    // enlace apunte a localhost en vez de a producción). Desde la demo se vuelve
+    // a la demo: puede tener pantallas que la web todavía no tiene.
     const origin = req.headers.get('origin') ?? ''
-    const base = (APP_URL || origin).replace(/\/$/, '')
+    const base = (origin === DEMO ? DEMO : APP_URL || origin).replace(/\/$/, '')
     if (!base) return json({ error: 'Falta APP_URL' }, 500)
     const url = `${base}/invite/${collab.invite_token}`
 

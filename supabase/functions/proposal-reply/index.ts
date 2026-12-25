@@ -11,11 +11,10 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { enviarCorreo, escapeHtml, remitente } from '../_shared/mail.ts'
-import { MARCA } from '../_shared/marca.ts'
+import { DEMO, MARCA } from '../_shared/marca.ts'
 
 const AVISAR_A = Deno.env.get('REQUESTS_NOTIFY_EMAIL') || remitente
 const APP_URL = (Deno.env.get('APP_URL') ?? '').replace(/\/$/, '')
-const DEMO = 'https://demo--ajviajes.netlify.app'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',

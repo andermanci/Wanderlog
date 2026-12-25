@@ -31,8 +31,8 @@ type Trato = Pick<AdminRequestRow, 'status' | 'answers' | 'trip_id' | 'tarifa' |
 export function cobro(s: Trato): { precio: number; mitades: [number, number]; toca: Hito | null; falta: Hito | null } {
   const { precio } = cuentas(s.answers, s), primera = Math.ceil(precio / 2)
   const toca = !s.acepto_at ? 'acepto' : !precio ? null : !s.pago1_at ? 'pago1' : !s.pago2_at ? 'pago2' : null
-  // Si ya hay viaje y no se apuntó el sí, es que no se lleva la cuenta aquí. La segunda mitad se paga al entregarlo.
-  const falta = s.status === 'nueva' || s.status === 'descartada' || (toca === 'acepto' && (s.status !== 'aceptada' || s.trip_id)) || (toca === 'pago2' && s.status !== 'entregada') ? null : toca
+  // Si ya hay viaje y no se apuntó el sí, es que no se lleva la cuenta aquí. La segunda mitad se pide con el viaje listo, antes de entregarlo.
+  const falta = s.status === 'nueva' || s.status === 'descartada' || (toca === 'acepto' && (s.status !== 'aceptada' || s.trip_id)) || (toca === 'pago2' && s.status !== 'entregada' && !s.trip_id) ? null : toca
   return { precio, mitades: [primera, precio - primera], toca, falta }
 }
 export const FALTA: Record<Hito, string> = { acepto: 'Espera a que te diga que sí', pago1: 'Falta la primera mitad', pago2: 'Falta la segunda mitad' }

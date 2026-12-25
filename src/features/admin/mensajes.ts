@@ -44,9 +44,36 @@ ${gratis ? 'Esta vez no te cobramos por prepararlo.' : `Prepararlo cuesta ${euro
 Cómo seguimos:
 1. Si te encaja, contéstanos que sí${gratis ? ' y empezamos' : ' y te decimos cómo pagar la primera mitad'}.
 2. Te mandamos una propuesta con la ruta, los hoteles y los precios. Eliges lo que más te guste y nos dices qué cambiarías. Cada ronda es una lista con todos los cambios que quieras, así que mejor júntalos. Si después hicieran falta más, lo hablaríamos antes contigo.
-3. Con lo que elijas, cerramos el viaje${gratis ? ' y te lo entregamos' : '. La otra mitad la pagas cuando te lo entreguemos'}.${gratis ? '' : desistir(textoDestino(r), condiciones)}
+3. Con lo que elijas, cerramos el viaje${gratis ? ' y te lo entregamos' : '. La otra mitad la pagas cuando esté listo, justo antes de que te lo entreguemos'}.${gratis ? '' : desistir(textoDestino(r), condiciones)}
 
 Si algo no es así o tienes dudas, contéstanos y lo vemos.${gratis ? '' : ' Hasta que nos digas que sí, no pagas nada.'}`
+}
+
+/** Cómo pagar cada mitad. `esperar`: no pidió empezar ya y aún está en los 14 días. */
+export function mensajePago(s: Pick<AdminRequest, 'nombre' | 'answers'>, n: 1 | 2, importe: number, como: string, esperar = false): string {
+  return `${saludo(s.nombre)}
+
+${n === 1 ? '¡Qué bien que te animes! Para empezar solo falta la primera mitad' : 'Tu viaje ya está listo y revisado. Para entregártelo solo falta la segunda mitad'}: ${euros(importe)}.
+
+Cómo pagarla: ${como || '…'}
+En el concepto pon tu nombre y «${textoDestino(s.answers)}».
+
+${n === 2 ? 'En cuanto nos llegue, te mandamos por correo la invitación para verlo en el móvil, con los enlaces para reservar.'
+    : esperar ? 'Empezaremos cuando pasen los 14 días que tienes para echarte atrás. Si prefieres que empecemos antes, contéstanos con la frase del mensaje anterior.'
+      : 'En cuanto nos llegue, nos ponemos con tu propuesta.'}
+
+Si tienes alguna duda, contéstanos.`
+}
+
+/** Al descartar: la web promete contestar a todo el mundo. */
+export function mensajeDescartar(s: Pick<AdminRequest, 'nombre' | 'answers'>): string {
+  return `${saludo(s.nombre)}
+
+Gracias por contarnos tu viaje y por el rato que le has dedicado. Lo hemos leído con calma, pero esta vez no vamos a poder prepararlo.
+
+No tienes que hacer nada ni pagar nada. Si quieres que borremos tus datos, contéstanos y lo hacemos.
+
+Que tengas muy buen viaje.`
 }
 
 /** A la vuelta: qué tal ha ido y si podemos publicar su opinión. Sin permiso expreso no se publica nada. */

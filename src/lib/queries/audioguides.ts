@@ -106,6 +106,21 @@ export function useTripAudioguidesReadiness(tripId: string) {
   })
 }
 
+/** Cuántas audioguías tiene el viaje y a cuántas les falta la voz de alguna parada. */
+export function useAudiosDelViaje(tripId: string) {
+  return useQuery({
+    queryKey: ['audioguide', 'voces', tripId], enabled: !!tripId,
+    // Se vuelve del chat de Claude esperando ver lo que acaba de generar.
+    staleTime: 0, refetchOnWindowFocus: 'always',
+    queryFn: async (): Promise<{ total: number; sinVoz: number }> => {
+      const { data, error } = await supabase.from('audioguides').select('id, audioguide_stops(status)').eq('trip_id', tripId)
+      if (error) throw error
+      const guias = data as unknown as { audioguide_stops: { status: string }[] }[]
+      return { total: guias.length, sinVoz: guias.filter(g => !g.audioguide_stops.length || g.audioguide_stops.some(p => p.status !== 'ready')).length }
+    },
+  })
+}
+
 // Crea la audioguía (estado 'generating') junto con sus paradas (estado 'pending').
 export function useCreateAudioguide(tripId: string, scope: AudioguideScope) {
   const qc = useQueryClient()

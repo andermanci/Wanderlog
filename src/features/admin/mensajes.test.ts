@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { limpiarRespuestas, sinContacto } from '../../../supabase/functions/_shared/tripRequest'
-import { correoA, mensajeAceptar, mensajeOpinion } from './mensajes'
+import { correoA, mensajeAceptar, mensajeDescartar, mensajeOpinion, mensajePago } from './mensajes'
 
 const con = (x: object) => sinContacto(limpiarRespuestas({ destinoModo: 'sitio', destino: 'Japón', fechasModo: 'exactas', desde: '2027-04-03', hasta: '2027-04-15', adultos: 2, menores: [13], presupuestoTipo: 'total', presupuesto: 8500, dieta: 'celiaquía', consienteSalud: true, ...x }))
 
@@ -28,6 +28,16 @@ describe('mensaje al aceptar', () => {
     const u = new URL(correoA('a+b@example.com', 'Tu viaje: A & B', 'uno\ndos & tres'))
     expect([decodeURIComponent(u.pathname), u.searchParams.get('subject'), u.searchParams.get('body')]).toEqual(['a+b@example.com', 'Tu viaje: A & B', 'uno\r\ndos & tres'])
   })
+})
+
+describe('mensajes de pago y de descarte', () => {
+  const s = { nombre: 'Ana Ruiz', answers: con({}) }
+  it('cada mitad con su importe, cómo pagarla y qué pasa después', () => {
+    for (const x of ['primera mitad: 228', 'Cómo pagarla: Bizum', 'nos ponemos con tu propuesta']) expect(mensajePago(s, 1, 228, 'Bizum')).toContain(x)
+    expect(mensajePago(s, 1, 228, 'Bizum', true)).toContain('cuando pasen los 14 días')
+    for (const x of ['segunda mitad: 227', 'la invitación para verlo']) expect(mensajePago(s, 2, 227, 'Bizum', true)).toContain(x)
+  })
+  it('al descartar no se promete ni se cobra nada', () => { expect(mensajeDescartar(s)).toMatch(/Hola, Ana:[^]*no vamos a poder[^]*ni pagar nada/) })
 })
 
 describe('mensaje a la vuelta', () => {

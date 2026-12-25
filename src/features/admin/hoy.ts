@@ -40,7 +40,7 @@ export function tarea(s: AdminRequestRow, x: RequestSignals | undefined, ahora: 
   const quieto = (t: string | null | undefined) => !t || ahora.getTime() - Date.parse(t) > PARADO_MS
   const siguiente = (): Tarea => {
     if (s.status === 'nueva') return mia(ESTADOS.nueva.toca, 11)
-    if (s.trip_id) return mia(ESTADOS.en_revision.toca, 20)
+    if (s.trip_id) return mia(falta === 'pago2' ? 'Revisa el viaje y cobra la segunda mitad' : ESTADOS.en_revision.toca, 20)
     if (x?.contesto_at && !x.accion) return mia('Ha contestado a la propuesta', 10, `${propuesta}?paso=aviso`)
     if (x?.lista_at) {
       if (x.accion === 'crear') return mia('Pídele a Claude que cree el viaje', 20)

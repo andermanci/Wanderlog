@@ -13,6 +13,8 @@ describe('cobro', () => {
     expect(con(si).falta).toBe('pago1')
     expect(con({ ...si, pago1_at: 'x' })).toMatchObject({ toca: 'pago2', falta: null })
     expect(con({ ...si, pago1_at: 'x', status: 'entregada' }).falta).toBe('pago2')
+    // Con el viaje hecho se pide ya, antes de entregarlo.
+    expect(con({ ...si, pago1_at: 'x', status: 'en_revision', trip_id: 'x' }).falta).toBe('pago2')
     expect(con({ ...si, pago1_at: 'x', pago2_at: 'x', status: 'entregada' })).toMatchObject({ toca: null, falta: null })
   })
   it('no reclama lo que no se cobra ni lo que no se apuntó', () => {

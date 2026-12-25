@@ -16,7 +16,7 @@
 
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { enviarCorreo, escapeHtml, remitente } from '../_shared/mail.ts'
-import { MARCA } from '../_shared/marca.ts'
+import { DEMO, MARCA } from '../_shared/marca.ts'
 import {
   limpiarRespuestas, primerPendiente, sinContacto, textoDestino, textoFechas, textoGrupo, textoPresupuesto, type Respuestas,
 } from '../_shared/tripRequest.ts'
@@ -24,9 +24,6 @@ import {
 const TURNSTILE_SECRET = Deno.env.get('TURNSTILE_SECRET') ?? ''
 const AVISAR_A = Deno.env.get('REQUESTS_NOTIFY_EMAIL') || remitente
 const APP_URL = (Deno.env.get('APP_URL') ?? '').replace(/\/$/, '')
-// La demo comparte base de datos y funciones, pero el panel de solicitudes puede
-// estar solo en ella: el enlace del correo vuelve a la web desde la que se envió.
-const DEMO = 'https://demo--ajviajes.netlify.app'
 const MAX_CUERPO = 40_000
 
 const corsHeaders = {
