@@ -18,7 +18,7 @@ export function AudiosPendientes({ viaje }: { viaje: string }) {
     <div className="w-full rounded-2xl bg-sunken p-4">
       <p className="flex items-start gap-2.5 font-medium"><Headphones className="mt-0.5 size-5 shrink-0 text-accent-foreground" aria-hidden="true" />{!total ? 'No tiene audioguías' : sinVoz === total ? 'Las audioguías no tienen voz' : `${sinVoz} de ${total} audioguías sin voz`}</p>
       <p className="mt-1.5 text-[0.9375rem] text-muted-foreground">{total ? 'Claude ha dejado los guiones. Cuando des el plan por bueno, pídele la voz: si luego cambia el plan, habría que pagarla otra vez.' : 'Van incluidas en el precio. Pídeselas a Claude antes de entregarlo.'}</p>
-      <Button variant="outline" size="sm" className="mt-3" onClick={copiar}><Copy aria-hidden="true" />{total ? 'Copiar: genera la voz' : 'Copiar: escribe las audioguías'}</Button>
+      <Button variant="outline" size="sm" className="mt-3 h-auto min-h-9 max-w-full whitespace-normal py-1.5" onClick={copiar}><Copy aria-hidden="true" />{total ? 'Copiar: genera la voz' : 'Copiar: escribe las audioguías'}</Button>
     </div>
   )
 }

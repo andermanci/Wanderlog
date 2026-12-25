@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { format } from 'date-fns'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, CalendarClock, Check, Compass, Copy, ExternalLink, HeartPulse, Inbox, ListChecks, Mail, MailWarning, MessageSquareText, Phone, Send, Trash2, Wallet, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, CalendarClock, Check, Compass, Copy, ExternalLink, HeartPulse, Inbox, ListChecks, Mail, MailWarning, MessageSquareText, Phone, Send, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Badge, Button, Card, Confirm, Empty, Field, Notice, Page, Section, Select, Textarea } from '@/design'
 import { useAdminRequest, useDeal, useDeleteRequest, useProposal, useUpdateRequest } from '@/lib/queries/admin'
 import { useShareTrip } from '@/lib/queries/sharing'
@@ -28,7 +28,7 @@ import { VuestroTiempo } from './VuestroTiempo'
 import { EnlaceCliente } from './propuesta/EnlaceCliente'
 import { FotoSitio } from './propuesta/Foto'
 import { euros } from './propuesta/formato'
-import { cobro, ESTADOS, esperaHasta, FALTA, fechasCortas, finDe, fotoDestino, nochesDe } from './solicitudes'
+import { cobro, ESTADOS, esperaHasta, fechasCortas, finDe, fotoDestino, nochesDe } from './solicitudes'
 
 const VOLVER = { to: '/admin/solicitudes', label: 'Solicitudes' }
 
@@ -179,6 +179,8 @@ const Contacto = ({ icono: Icono, href, children }: { icono: LucideIcon; href: s
   <li><a href={href} className="flex min-h-9 items-center gap-2.5 text-accent-foreground hover:underline"><Icono className="size-4.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-all">{children}</span></a></li>
 )
 
+const diaMes = (f: string) => formatDate(f, "d 'de' MMMM")
+
 /** Un paso del proceso: hecho, el que toca (abierto y destacado) o por venir. */
 function PasoDe({ n, titulo, hecho, toca, texto, children }: { n: number; titulo: string; hecho: boolean; toca: boolean; texto: string; children?: ReactNode }) {
   return (
@@ -192,7 +194,7 @@ function PasoDe({ n, titulo, hecho, toca, texto, children }: { n: number; titulo
   )
 }
 
-/** De aceptada a entregada: Claude lo prepara, se enlaza el viaje y se invita. */
+/** De aceptada a entregada, con los dos cobros en su sitio. */
 function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
   const { user } = useAuthStore()
   const { data: viajes } = useTrips()
@@ -203,11 +205,26 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
   const fin = finDe(s, viajes), vuelto = s.status === 'entregada' && !!fin && fin < format(new Date(), 'yyyy-MM-dd')
   // Solo los propios, los últimos creados primero: el de Claude acaba de nacer.
   const mios = (viajes ?? []).filter(v => v.user_id === user?.id).sort((a, b) => b.created_at.localeCompare(a.created_at))
-  const hechos = [!!propuesta || !!s.trip_id, propuesta?.accion === 'crear' || !!s.trip_id, !!s.trip_id, s.status === 'entregada']
-  const { falta, mitades, precio } = cobro(s), apuntar = useDeal(s.id)
+  const { toca: apunte, falta, mitades, precio } = cobro(s), apuntar = useDeal(s.id), entregada = s.status === 'entregada'
+  const pasos = [
+    { id: 'acepto', hecho: !!s.acepto_at },
+    ...(precio ? [{ id: 'pago1', hecho: !!s.pago1_at }] : []),
+    { id: 'claude', hecho: !!propuesta || !!s.trip_id },
+    { id: 'elige', hecho: propuesta?.accion === 'crear' || !!s.trip_id },
+    // Que exista no quiere decir que esté revisado: eso se sabe cuando se cobra o se entrega.
+    { id: 'revisa', hecho: !!s.trip_id && (entregada || !!s.pago2_at) },
+    ...(precio ? [{ id: 'pago2', hecho: !!s.pago2_at }] : []),
+    { id: 'entrega', hecho: entregada },
+    { id: 'opinion', hecho: false },
+  ]
+  // Si ya hay viaje y no se apuntó el sí, los cobros no se reclaman: se quedan a la vista por si se quieren apuntar.
+  const sinCuenta = !s.acepto_at && !falta, deCobro = (id: string) => id === 'acepto' || id === 'pago1' || id === 'pago2'
+  const actual = pasos.find(x => !x.hecho && !(sinCuenta && deCobro(x.id)))?.id
+  const de = (id: string) => { const i = pasos.findIndex(x => x.id === id); return { n: i + 1, hecho: pasos[i].hecho, toca: actual === id && (id !== 'opinion' || vuelto) } }
+  const conClaude = de('claude').hecho
   // Con el encargo ya en marcha, avisar de que espere no sirve de nada.
-  const dia = hechos[0] ? null : esperaHasta(s, format(new Date(), 'yyyy-MM-dd')), empezar = dia && formatDate(dia, "d 'de' MMMM")
-  const toca = hechos.indexOf(false), porElegir = !!propuesta?.lista_at && !propuesta.accion
+  const dia = conClaude ? null : esperaHasta(s, format(new Date(), 'yyyy-MM-dd')), empezar = dia && formatDate(dia, "d 'de' MMMM")
+  const porElegir = !!propuesta?.lista_at && !propuesta.accion
 
   async function copiar() {
     try {
@@ -225,47 +242,57 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
     })
   }
 
+  const cobrar = (hito: 'pago1' | 'pago2') => (
+    <>
+      <Button variant={de(hito).toca ? 'primary' : 'outline'} onClick={() => setPedir(true)}><MessageSquareText aria-hidden="true" />Ver el mensaje</Button>
+      <Button variant="outline" loading={apuntar.isPending} onClick={() => apuntar.mutate({ p_hito: hito })}><Check aria-hidden="true" />Ya ha pagado</Button>
+    </>
+  )
+
   return (
     <Section title="Preparar el viaje">
-      {(falta || empezar) && (
-        <Notice
-          tone="info" icon={falta === 'acepto' ? MessageSquareText : falta ? Wallet : CalendarClock} className="mb-4"
-          title={falta === 'acepto' ? 'Antes de prepararlo, dile el precio' : falta ? `${FALTA[falta]}: ${euros(mitades[falta === 'pago1' ? 0 : 1])}` : `Podéis empezar el ${empezar}`}
-        >
-          {falta === 'acepto' ? 'Hasta que te diga que sí, no se lo pases a Claude.' : falta === 'pago1' ? 'Espera a que te llegue para pasárselo a Claude.' : falta && (s.status === 'entregada' ? 'El viaje ya está entregado.' : 'Pídesela cuando el viaje esté revisado y entrégalo al cobrarla.')}
-          {empezar && `${falta ? ` Y como no pidió empezar ya, no antes del ${empezar}` : 'No pidió empezar ya'}: hasta entonces puede echarse atrás y no podríais cobrarle lo hecho.`}
-          <div className="mt-3 flex flex-wrap gap-2">
-            {falta === 'acepto' && <Button variant="outline" size="sm" onClick={escribir}><MessageSquareText aria-hidden="true" />Ver el mensaje</Button>}
-            {falta && falta !== 'acepto' && <Button variant="outline" size="sm" onClick={() => setPedir(true)}><MessageSquareText aria-hidden="true" />Ver el mensaje</Button>}
-            {falta && <Button variant="outline" size="sm" loading={apuntar.isPending} onClick={() => falta === 'acepto' && precio ? setPreguntar(true) : apuntar.mutate({ p_hito: falta, ...(falta === 'acepto' && { p_precio: precio }) })}><Check aria-hidden="true" />{falta === 'acepto' ? 'Ha dicho que sí' : 'Ya ha pagado'}</Button>}
-            {empezar && <Button variant="outline" size="sm" onClick={() => setPreguntar(true)}><CalendarClock aria-hidden="true" />Ha pedido empezar ya</Button>}
-          </div>
-        </Notice>
-      )}
       <PidioYa s={s} open={preguntar} onOpenChange={setPreguntar} />
       <MensajePago s={s} open={pedir} onOpenChange={setPedir} />
       <Card asChild>
         <ol>
-          <PasoDe n={1} titulo="Pásaselo a Claude" hecho={hechos[0]} toca={toca === 0}
-            texto={hechos[0] ? 'Ya tiene el encargo.' : 'Pégalo en un chat nuevo con los conectores y la búsqueda web activados. No lleva su nombre, correo ni teléfono. Verás aquí lo que va haciendo.'}>
-            <Button variant={toca === 0 ? empezar ? 'outline' : 'primary' : 'ghost'} size={toca === 0 ? 'md' : 'sm'} className={cn(toca !== 0 && '-ml-3')} onClick={copiar}><Copy aria-hidden="true" />{hechos[0] ? 'Copiar otra vez para Claude' : 'Copiar para Claude'}</Button>
+          <PasoDe {...de('acepto')} titulo="Dile el precio"
+            texto={s.acepto_at ? `Te dijo que sí el ${diaMes(s.acepto_at)}.${precio ? '' : ' Esta vez no se cobra.'}`
+              : `${precio ? `Son ${euros(precio)}.` : 'Esta vez no se cobra.'} ${conClaude ? 'Cuando te diga que sí, apúntalo aquí.' : 'Hasta que te diga que sí, no se lo pases a Claude.'}`}>
+            {!s.acepto_at && <Button variant={de('acepto').toca ? 'primary' : 'outline'} onClick={escribir}><MessageSquareText aria-hidden="true" />Ver el mensaje</Button>}
+            {!s.acepto_at && <Button variant="outline" loading={apuntar.isPending} onClick={() => precio ? setPreguntar(true) : apuntar.mutate({ p_hito: 'acepto', p_precio: precio })}><Check aria-hidden="true" />Ha dicho que sí</Button>}
           </PasoDe>
-          <PasoDe n={2} titulo="Elige en su propuesta" hecho={hechos[1]} toca={toca === 1}
-            texto={!propuesta ? hechos[1] ? 'Se hizo sin propuesta.' : 'Cuando la termine, aparecerá aquí.'
+          {precio > 0 && (
+            <PasoDe {...de('pago1')} titulo="Cobra la primera mitad"
+              texto={s.pago1_at ? `${euros(mitades[0])}, cobrada el ${diaMes(s.pago1_at)}.` : `${euros(mitades[0])}${!s.acepto_at ? ', cuando te diga que sí.' : conClaude ? '. Todavía no la has apuntado.' : '. Espera a que te llegue para pasárselo a Claude.'}`}>
+              {apunte === 'pago1' && cobrar('pago1')}
+            </PasoDe>
+          )}
+          <PasoDe {...de('claude')} titulo="Pásaselo a Claude"
+            texto={conClaude ? 'Ya tiene el encargo.' : 'Pégalo en un chat nuevo con los conectores y la búsqueda web activados. No lleva su nombre, correo ni teléfono. Verás aquí lo que va haciendo.'}>
+            {empezar && (
+              <Notice tone="info" icon={CalendarClock} title={`Podéis empezar el ${empezar}`} className="w-full">
+                No pidió empezar ya: hasta entonces puede echarse atrás y no podríais cobrarle lo hecho.
+                <Button variant="outline" size="sm" className="mt-3 flex" onClick={() => setPreguntar(true)}>Ha pedido empezar ya</Button>
+              </Notice>
+            )}
+            <Button variant={de('claude').toca && !empezar ? 'primary' : conClaude ? 'ghost' : 'outline'} size={conClaude ? 'sm' : 'md'} className={cn(conClaude && '-ml-3')} onClick={copiar}><Copy aria-hidden="true" />{conClaude ? 'Copiar otra vez para Claude' : 'Copiar para Claude'}</Button>
+          </PasoDe>
+          <PasoDe {...de('elige')} titulo="Elige en su propuesta"
+            texto={!propuesta ? s.trip_id ? 'Se hizo sin propuesta.' : 'Cuando la termine, aparecerá aquí.'
               : !propuesta.lista_at ? 'Claude la está preparando.'
-                : propuesta.accion === 'crear' ? 'Le has dicho que cree el viaje.'
+                : s.trip_id ? 'El viaje ya está creado.' : propuesta.accion === 'crear' ? 'Le has dicho que cree el viaje.'
                   : propuesta.accion === 'rehacer' ? 'Le has pedido otra. Aparecerá aquí cuando la termine.'
                     : 'Está lista: elige lo que prefieras y pide los cambios que quieras.'}>
             {propuesta && (
-              <Button asChild variant={porElegir && toca === 1 ? 'primary' : 'outline'}>
+              <Button asChild variant={porElegir && de('elige').toca ? 'primary' : 'outline'}>
                 <Link to={`/admin/solicitudes/${s.id}/propuesta`}><ListChecks aria-hidden="true" />{porElegir ? 'Ver y elegir' : 'Ver la propuesta'}</Link>
               </Button>
             )}
             {propuesta && <EnlaceCliente s={s} f={propuesta} />}
             {propuesta && s.status !== 'entregada' && <Rondas id={s.id} />}
           </PasoDe>
-          <PasoDe n={3} titulo="Revisa el viaje" hecho={hechos[2]} toca={toca === 2}
-            texto={s.trip_id ? `«${s.trip_name ?? 'El viaje'}» ya está enlazado. Repásalo antes de entregarlo.` : 'Claude lo enlaza solo al crearlo. Si no lo ha hecho, elígelo aquí.'}>
+          <PasoDe {...de('revisa')} titulo="Revisa el viaje"
+            texto={s.trip_id ? `«${s.trip_name ?? 'El viaje'}» ya está enlazado.${entregada ? '' : ' Repásalo entero antes de seguir.'}` : 'Claude lo enlaza solo al crearlo. Si no lo ha hecho, elígelo aquí.'}>
             {s.trip_id && <Button asChild variant={s.status === 'entregada' ? 'outline' : 'primary'} className="h-11"><Link to={`/trips/${s.trip_id}`}><ExternalLink aria-hidden="true" />Abrir y revisar</Link></Button>}
             <Field label={s.trip_id ? 'Cambiar de viaje' : 'Viaje de esta solicitud'} className="min-w-0 flex-1 basis-60">
               <Select
@@ -279,13 +306,19 @@ function Preparar({ s, escribir }: { s: AdminRequest; escribir: () => void }) {
             {s.trip_id && !vuelto && <AudiosPendientes viaje={s.trip_id} />}
             {s.trip_id && !vuelto && <PreciosReservas key={s.trip_id} s={s} viaje={s.trip_id} />}
           </PasoDe>
-          <PasoDe n={4} titulo="Entrégalo" hecho={hechos[3]} toca={toca === 3}
-            texto={hechos[3] ? 'El cliente está invitado. Puede verlo, no cambiarlo.' : s.trip_id ? falta === 'pago2' ? 'Cobra antes la segunda mitad: al invitarle ya lo tiene todo, también los enlaces.' : 'Cuando esté revisado, invita al cliente. Podrá verlo, no cambiarlo.' : 'Le llegará una invitación por correo.'}>
-            {s.trip_id && <Button variant={hechos[3] ? 'ghost' : 'outline'} size={hechos[3] ? 'sm' : 'md'} className={cn(hechos[3] && '-ml-3')} disabled={!s.correo} onClick={() => setConfirmar(true)}><Send aria-hidden="true" />{hechos[3] ? 'Volver a invitar' : 'Invitar al cliente'}</Button>}
+          {precio > 0 && (
+            <PasoDe {...de('pago2')} titulo="Cobra la segunda mitad"
+              texto={s.pago2_at ? `${euros(mitades[1])}, cobrada el ${diaMes(s.pago2_at)}.` : `${euros(mitades[1])}${entregada ? '. El viaje ya está entregado.' : ', con el viaje revisado y antes de entregarlo.'}`}>
+              {falta === 'pago2' && cobrar('pago2')}
+            </PasoDe>
+          )}
+          <PasoDe {...de('entrega')} titulo="Entrégalo"
+            texto={entregada ? 'El cliente está invitado. Puede verlo, no cambiarlo.' : s.trip_id ? falta === 'pago2' ? 'Al invitarle ya lo tiene todo, también los enlaces: cobra antes la segunda mitad.' : 'Cuando esté revisado, invita al cliente. Podrá verlo, no cambiarlo.' : 'Le llegará una invitación por correo.'}>
+            {s.trip_id && <Button variant={entregada ? 'ghost' : 'outline'} size={entregada ? 'sm' : 'md'} className={cn(entregada && '-ml-3')} disabled={!s.correo} onClick={() => setConfirmar(true)}><Send aria-hidden="true" />{entregada ? 'Volver a invitar' : 'Invitar al cliente'}</Button>}
           </PasoDe>
-          <PasoDe n={5} titulo="Pregúntale qué tal" hecho={false} toca={vuelto}
+          <PasoDe {...de('opinion')} titulo="Pregúntale qué tal"
             texto={vuelto ? 'Ya ha vuelto. Pídele su opinión y permiso para publicarla. Si te contesta, guárdala en las notas internas.' : `Cuando vuelva${fin ? `, el ${formatDate(fin, "d 'de' MMMM")}` : ''}, tendrás aquí un mensaje para pedirle su opinión.`}>
-            {vuelto && <Button variant="primary" onClick={() => setOpinar(true)}><MessageSquareText aria-hidden="true" />Ver el mensaje</Button>}
+            {vuelto && <Button variant={de('opinion').toca ? 'primary' : 'outline'} onClick={() => setOpinar(true)}><MessageSquareText aria-hidden="true" />Ver el mensaje</Button>}
           </PasoDe>
         </ol>
       </Card>
