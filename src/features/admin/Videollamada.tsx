@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { format } from 'date-fns'
 import { CalendarPlus, ExternalLink, Trash2, Video } from 'lucide-react'
 import { Button, Card, Field, IconButton, Input, Notice } from '@/design'
 import { useCalls, useSetCall } from '@/lib/queries/admin'
 import { formatDate } from '@/lib/utils'
+import { useAuthStore } from '@/store/authStore'
 import type { AdminRequest, Llamada } from '@/types/database'
 import { textoDestino } from '../../../supabase/functions/_shared/tripRequest'
 import { enCalendario, enlaceMeet, vigente } from './llamada'
+import { cargarGoogle, crearMeet } from './meet'
 import { MensajeCliente } from './MensajeCliente'
 import { mensajeLlamada } from './mensajes'
 
@@ -50,6 +52,17 @@ function Proponer({ s, antes, guardar, cerrar }: { s: AdminRequest; antes?: Llam
   const cuando = fecha && !Number.isNaN(fecha.getTime()) ? fecha.toISOString() : null
   // El reloj se mira al escribir la hora, no en cada pintado.
   const [pasada, setPasada] = useState(false)
+  const correo = useAuthStore(x => x.user?.email)
+  const [google, setGoogle] = useState<'cargando' | 'listo' | 'creando'>('cargando'), [fallo, setFallo] = useState('')
+  useEffect(() => {
+    let sigue = true
+    cargarGoogle().then(() => { if (sigue) setGoogle('listo') }, (e: Error) => { if (sigue) setFallo(e.message) })
+    return () => { sigue = false }
+  }, [])
+  function crear() {
+    setGoogle('creando'); setFallo('')
+    crearMeet(correo).then(setPegado, (e: Error) => setFallo(e.message)).finally(() => setGoogle('listo'))
+  }
   const poner = (d: string, h: string) => { setDia(d); setHora(h); setPasada(!!d && !!h && new Date(`${d}T${h}`).getTime() < Date.now()) }
   return (
     <MensajeCliente
@@ -62,10 +75,16 @@ function Proponer({ s, antes, guardar, cerrar }: { s: AdminRequest; antes?: Llam
           <Field label="Día"><Input type="date" min={format(new Date(), 'yyyy-MM-dd')} value={dia} onChange={e => poner(e.target.value, hora)} /></Field>
           <Field label="Hora" error={pasada ? 'Esa hora ya ha pasado.' : undefined}><Input type="time" value={hora} onChange={e => poner(dia, e.target.value)} /></Field>
         </div>
-        <Field label="Enlace de Google Meet" error={pegado.trim() && !enlace ? 'Tiene que ser como meet.google.com/abc-defg-hij.' : undefined} hint="En Meet: «Nueva reunión», «Crear una reunión para más tarde», y pega aquí el enlace.">
+        {!enlace && google !== 'cargando' && <Button variant="outline" loading={google === 'creando'} onClick={crear}><Video aria-hidden="true" />Crear enlace de Meet</Button>}
+        {fallo && !enlace && (
+          <Notice tone="warning" title={fallo}>
+            Puedes crearla a mano: en Meet, «Nueva reunión» y «Crear una reunión para más tarde». Luego pega aquí el enlace.
+            <Button asChild variant="outline" size="sm" className="mt-3 flex w-fit"><a href="https://meet.google.com/" target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Abrir Google Meet</a></Button>
+          </Notice>
+        )}
+        <Field label="Enlace de Google Meet" error={pegado.trim() && !enlace ? 'Tiene que ser como meet.google.com/abc-defg-hij.' : undefined} hint={enlace ? undefined : 'Créalo con el botón o pega uno que ya tengas.'}>
           <Input inputMode="url" autoComplete="off" value={pegado} onChange={e => setPegado(e.target.value)} placeholder="https://meet.google.com/…" />
         </Field>
-        <Button asChild variant="outline" size="sm"><a href="https://meet.google.com/" target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Abrir Google Meet</a></Button>
         <p className="text-sm text-muted-foreground">La cita se guarda al copiar el mensaje o abrirlo en el correo, y sale en «Hoy».</p>
       </div>
     </MensajeCliente>
