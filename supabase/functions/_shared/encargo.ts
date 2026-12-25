@@ -67,6 +67,7 @@ Usa todo eso con criterio:
 - Que se note en el plan: en los días tiene que haber cosas que has sacado de esos viajeros, no solo lo que sale en cualquier guía. Di en «porque» de dónde viene la idea («lo recomiendan varios viajeros que fueron en primavera»), sin inventarlo.
 
 No digas que has mirado algo que no has podido abrir. Guarda en «fuentes» las que de verdad te han servido, con su «tipo» y qué has sacado de cada una, y en «claves» lo que has aprendido y cambia el plan.
+Las «claves» se leen de un vistazo: seis como mucho, solo lo que de verdad hay que saber. En «titulo», una frase corta que se entienda sola («La cueva cierra lunes y viernes»); en «detalle», una o dos frases con qué supone para el viaje. «tipo»: «ojo» si puede cambiar o estropear el viaje, «antes» si hay que hacerlo antes de salir, «plan» si explica por qué el viaje es así. Lo que solo afecta a un día va en ese día, no aquí.
 
 ## 3. Decide la ruta general
 Piensa al menos dos o tres maneras distintas de hacer el viaje (qué zonas, en qué orden y cuántas noches) y compáralas antes de quedarte con una:
@@ -112,7 +113,7 @@ Antes de terminar, recorre el viaje día a día con ojos críticos: ¿llego?, ¿
 - Corrige de verdad lo que te diga, cambiando el plan. Solo si algo está así a propósito, explícalo en «motivo_avisos», que voy a leer.
 - Elijo mirando fotos: pon en «fotos» las de Booking de cada hotel, tal como las devuelve el conector (sin fotos no puedo comparar), el place_id de cada visita y cada sitio para comer, y las coordenadas de cada parada de las rutas.
 - El cliente también puede ver la propuesta y elegir en ella. Lo interno va solo en «dudas» y «motivo_avisos», que él no ve: nunca en «claves», «preguntas» ni en los textos de los días.
-- Acaba con «terminada: true». Escríbelo todo para que lo lea el cliente, tratándole de «vosotros» si son varios; las dudas internas van en «dudas».
+- Acaba con «terminada: true». Escríbelo todo para que lo lea el cliente, tratándole de «vosotros» si son varios; las dudas internas van en «dudas». Con palabras sencillas y frases cortas, también en «dudas» y «motivo_avisos»: cada duda empieza por una frase que la resuma, y no repitas lo que ya sale en otro sitio.
 - «dinero» lleva las cuentas de la opción recomendada: vuelos, alojamiento, transporte, comidas, entradas e imprevistos, diciendo qué es precio real y qué estimación. No metas nuestra tarifa. Si no cabe, no recortes en silencio: dilo y propón de dónde quitar.
 - Cuando esté, dime en pocas líneas qué has decidido y por qué, qué es lo que más dudas te da, y que la mire en el panel. No crees el viaje hasta tener mi respuesta.`
 }

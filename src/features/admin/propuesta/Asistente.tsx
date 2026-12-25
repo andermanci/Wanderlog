@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ChevronDown, FastForward, Hourglass, Sparkles, TriangleAlert, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, FastForward, Hourglass, X } from 'lucide-react'
 import { Button, Card, Chip, IconButton, Menu, Notice, Panel, Spinner, Switch, Textarea } from '@/design'
 import { cn } from '@/lib/utils'
 import { aplicar, fechaTexto, obligaARehacer, total, type Accion, type Marcas, type Propuesta } from '../../../../supabase/functions/_shared/propuesta'
 import { novedades } from '../../../../supabase/functions/_shared/novedades'
 import { avisosNuevos, recorrido, type Contexto } from '../../../../supabase/functions/_shared/ruta'
+import { Claves } from './Claves'
 import { ciudadesDe, nombreCiudad } from './ciudades'
 import { Eligiendo, type Marcar, type VerMapa } from './contexto'
 import { Descuadres, TodosLosDias, UnDia } from './Dias'
@@ -14,7 +15,6 @@ import { vistaDe, vistasDe } from './vistas'
 import { ICONO } from './elecciones'
 import { FotoSitio } from './Foto'
 import { diferencia, euros, precios, tramo } from './formato'
-import { ListaAvisos } from './Repaso'
 import { Fechas, Rutas } from './Ruta'
 
 // El mapa pesa: solo se descarga al abrirlo.
@@ -185,21 +185,13 @@ export function Asistente({ p, inicial, lista, cerrada, cliente, pais, ctx, tope
           </ul>
         </>
       )
-      case 'claves': {
-        const graves = p.avisos.filter(a => a.nivel === 'grave')
-        return (
-          <>
-            {titular('Lo que conviene saber', cliente ? 'Lo que hemos aprendido al prepararlo y condiciona el viaje.' : 'Lo que Claude ha descubierto al investigar y condiciona el viaje.')}
-            {graves.length > 0 && (
-              <Notice tone="warning" icon={TriangleAlert} title={graves.length === 1 ? 'Hay algo que no cuadra' : `Hay ${graves.length} cosas que no cuadran`} className="mb-6">
-                <ListaAvisos xs={graves} />{p.motivo_avisos && <p className="mt-3"><span className="font-medium">Claude lo explica así: </span>{p.motivo_avisos}</p>}
-              </Notice>
-            )}
-            <ul className="space-y-3">{p.claves.map((c, i) => <li key={i} className="flex gap-3.5 rounded-2xl bg-card p-4 text-[0.9375rem] leading-relaxed shadow-card"><Sparkles className="mt-1 size-4.5 shrink-0 text-accent-foreground" aria-hidden="true" />{c}</li>)}</ul>
-            <Nota id="paso-claves" de="lo que conviene saber" abierta ejemplo="P. ej. «el calor no nos importa»" />
-          </>
-        )
-      }
+      case 'claves': return (
+        <>
+          {titular('Lo que conviene saber', 'Lo importante, en una frase. Toca la que quieras para leer más.')}
+          <Claves p={p} graves={p.avisos.filter(a => a.nivel === 'grave')} />
+          <Nota id="paso-claves" de="lo que conviene saber" abierta ejemplo="P. ej. «el calor no nos importa»" />
+        </>
+      )
       case 'ruta': return <>{titular('¿Por dónde vamos?', 'Es lo primero que hay que decidir: lo demás depende de ella.')}<BotonMapa vista="viaje" className="mb-6">Ver la ruta en el mapa</BotonMapa><Rutas p={p} ciudades={ciudades} /><Nota id="paso-ruta" de="la ruta" rotulo="¿Cambiarías algo de la ruta?" abierta ejemplo="P. ej. «una noche menos en Hue y una más en la playa»" />{otra && <div className="mt-6">{otra}</div>}</>
       case 'fechas': return <>{titular('¿Cuándo sale mejor?', 'Lo que costaría el viaje entero en cada fecha.')}<Fechas p={p} /><Nota id="paso-fechas" de="las fechas" rotulo="¿Otras fechas?" abierta ejemplo="P. ej. «mira también a finales de septiembre»" />{otra && <div className="mt-6">{otra}</div>}</>
       case 'vuelos': return (

@@ -1296,7 +1296,17 @@ export const TOOLS: Tool[] = [
     inputSchema: obj({
       solicitud_id: SOLICITUD,
       titulo: { type: 'string' }, resumen: { type: 'string', description: 'La idea del viaje y por qué encaja con ellos.' },
-      claves: { type: 'array', items: { type: 'string' }, description: 'Lo que has descubierto al investigar y condiciona el plan.' },
+      claves: {
+        type: 'array', description: 'Lo que has descubierto y condiciona el plan. Seis como mucho.',
+        items: {
+          type: 'object', required: ['titulo', 'tipo'],
+          properties: {
+            titulo: { type: 'string', description: 'Una frase corta que se entienda sola, de menos de 80 caracteres.' },
+            detalle: { type: 'string', description: 'Una o dos frases: qué supone para el viaje.' },
+            tipo: { type: 'string', enum: ['ojo', 'antes', 'plan'], description: 'ojo: puede cambiar el viaje. antes: hay que hacerlo antes de salir. plan: por qué el viaje es así.' },
+          },
+        },
+      },
       rutas: {
         type: 'array', maxItems: 5, description: 'Las maneras de hacer el viaje que has comparado. La primera, la recomendada, es la que se desarrolla en «dias».',
         items: obj({

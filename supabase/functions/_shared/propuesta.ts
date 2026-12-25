@@ -46,13 +46,17 @@ export interface Fechas { id: string; desde: string; hasta: string; coste: numbe
 export interface Ajuste { id: string; titulo: string; detalle: string; diferencia: number | null }
 export interface Aviso { nivel: 'grave' | 'leve'; fecha: string | null; texto: string }
 
+export const TIPOS_CLAVE = ['ojo', 'antes', 'plan'] as const
+/** Algo que conviene saber: se lee el título, y el detalle solo si interesa. */
+export interface Clave { titulo: string; detalle: string; tipo: typeof TIPOS_CLAVE[number] }
+
 export const TIPOS_FUENTE = ['blog', 'agencia', 'opiniones', 'oficial', 'otra'] as const
 export interface Fuente { titulo: string; url: string; para: string; tipo: typeof TIPOS_FUENTE[number] | null }
 
 export interface Propuesta {
   titulo: string
   resumen: string
-  claves: string[]
+  claves: Clave[]
   rutas: Ruta[]
   fechas: Fechas[]
   bases: Base[]
@@ -143,10 +147,30 @@ function limpiarPrevia(x: unknown): Previa | null {
   }
 }
 
+/** Parte un texto largo por su primera frase, o por los dos puntos si llegan antes. */
+export function partir(t: string): { titulo: string; detalle: string } {
+  const corte = /[.:;] (?=\S)/g
+  for (let m = corte.exec(t); m; m = corte.exec(t)) {
+    if (m.index < 25 || (m[0] === '. ' && !/[A-ZÁÉÍÓÚÑ¿¡«\d]/.test(t[m.index + 2]))) continue
+    const resto = t.slice(m.index + 2).trim()
+    return { titulo: t.slice(0, m.index), detalle: resto[0].toUpperCase() + resto.slice(1) }
+  }
+  return { titulo: t.replace(/\.$/, ''), detalle: '' }
+}
+
+// Las propuestas antiguas traen cada clave como un párrafo suelto, sin decir de qué tipo es.
+const tipoDe = (t: string): Clave['tipo'] =>
+  /pasaporte|visado|vacuna|seguro de viaje/i.test(t) ? 'antes' : /\balerta\b|aconseja|precauci[oó]n|tormenta|tif[oó]n|hurac[aá]n|huelga|conflicto/i.test(t) ? 'ojo' : 'plan'
+function limpiarClave(x: unknown): Clave {
+  if (typeof x === 'string') return { ...partir(texto(x, 400)), tipo: tipoDe(x) }
+  const c = obj(x)
+  return { titulo: texto(c.titulo, 160), detalle: texto(c.detalle, 400), tipo: TIPOS_CLAVE.find(t => t === c.tipo) ?? 'plan' }
+}
+
 export function limpiarPropuesta(x: unknown): Propuesta {
   const p = obj(x)
   return {
-    titulo: texto(p.titulo, 120), resumen: texto(p.resumen, 1500), claves: textos(p.claves, 12, 400),
+    titulo: texto(p.titulo, 120), resumen: texto(p.resumen, 1500), claves: lista(p.claves, 12).map(limpiarClave).filter(c => c.titulo),
     rutas: lista(p.rutas, 5).map((v, i) => {
       const r = obj(v)
       return {
